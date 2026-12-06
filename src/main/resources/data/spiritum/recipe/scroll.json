@@ -1,0 +1,13 @@
+
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "minecraft:paper",
+    "spiritum:calx_of_hades",
+    "spiritum:spirit_gem"
+  ],
+  "result": {
+    "id": "spiritum:ritual_scroll", "count": 1
+  }
+}

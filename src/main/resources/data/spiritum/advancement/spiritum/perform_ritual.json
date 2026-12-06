@@ -1,0 +1,32 @@
+{
+  "parent": "spiritum:spiritum/obtain_spirit_fragment",
+  "criteria": {
+    "any_ritual": {
+      "conditions": {
+        "scroll": false
+      },
+      "trigger": "spiritum:ritual"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.spiritum.perform_ritual.description"
+    },
+    "frame": "goal",
+    "icon": {
+      "count": 1,
+      "id": "spiritum:ritual_pedestal"
+    },
+    "title": {
+      "translate": "advancements.spiritum.perform_ritual.title"
+    }
+  },
+  "requirements": [
+    [
+      "any_ritual"
+    ]
+  ],
+  "rewards": {
+    "experience": 50
+  }
+}

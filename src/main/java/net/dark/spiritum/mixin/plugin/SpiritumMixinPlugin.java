@@ -22,8 +22,8 @@ public class SpiritumMixinPlugin implements IMixinConfigPlugin {
     }
 
     public boolean shouldApplyMixin(String targetClassName, @NotNull String mixinClassName) {
-        return !mixinClassName.contains("$") || FabricLoader.getInstance().isModLoaded(
-            Arrays.stream(mixinClassName.split("[\\/.]")).filter(s -> s.contains("$")).findFirst().orElse("spiritum$").split("\\$")[0].toLowerCase()
+        return !mixinClassName.contains("_") || FabricLoader.getInstance().isModLoaded(
+            Arrays.stream(mixinClassName.split("[/.]")).filter(s -> s.contains("_")).findFirst().orElse("spiritum_").split("_")[0].toLowerCase()
         );
     }
 
@@ -39,7 +39,7 @@ public class SpiritumMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public void preApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
-        
+
     }
 
     @Override

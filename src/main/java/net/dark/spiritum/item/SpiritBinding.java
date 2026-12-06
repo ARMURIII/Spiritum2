@@ -1,11 +1,16 @@
 package net.dark.spiritum.item;
 
+import net.dark.spiritum.advancement.SpiritumCriteria;
 import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.*;
+import net.minecraft.component.type.ContainerComponent;
+import net.minecraft.component.type.NbtComponent;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.server.network.ServerPlayerEntity;
 
-import java.util.*;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Vanilla data components provide save and multiplayer synchronization for bound gems and sockets.
@@ -30,6 +35,8 @@ public final class SpiritBinding {
     }
 
     public static void bind(ItemStack gem, PlayerEntity player) {
+        if (player instanceof ServerPlayerEntity serverPlayer)
+            SpiritumCriteria.BINDING.trigger(serverPlayer);
         NbtComponent.set(
                 DataComponentTypes.CUSTOM_DATA,
                 gem,

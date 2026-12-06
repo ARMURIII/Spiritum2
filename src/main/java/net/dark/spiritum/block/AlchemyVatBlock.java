@@ -1,19 +1,28 @@
 package net.dark.spiritum.block;
 
 import com.mojang.serialization.MapCodec;
-
 import net.dark.spiritum.block.entity.VatBlockEntity;
 import net.dark.spiritum.registry.SpiritumContent;
 import net.fabricmc.fabric.api.tag.convention.v2.ConventionalItemTags;
-import net.minecraft.block.*;
-import net.minecraft.block.entity.*;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.BlockWithEntity;
+import net.minecraft.block.ShapeContext;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.block.entity.BlockEntityTicker;
+import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.*;
-import net.minecraft.util.*;
+import net.minecraft.item.GlassBottleItem;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.shape.*;
-import net.minecraft.world.*;
+import net.minecraft.util.shape.VoxelShape;
+import net.minecraft.util.shape.VoxelShapes;
+import net.minecraft.world.BlockView;
+import net.minecraft.world.World;
 
 public class AlchemyVatBlock extends BlockWithEntity {
     public static final MapCodec<AlchemyVatBlock> CODEC = createCodec(AlchemyVatBlock::new);
@@ -74,11 +83,11 @@ public class AlchemyVatBlock extends BlockWithEntity {
                     if (vat.incrementVat(stack, player, hand).isAccepted())
                         return ActionResult.SUCCESS;
                 }
-
-                if (vat.canInsert(stack)){
+                // items should be dropped
+                /*if (vat.canInsert(stack)){
                     vat.insert(stack, player);
                     return ActionResult.SUCCESS;
-                }
+                }*/
             }
             return ActionResult.PASS;
         }

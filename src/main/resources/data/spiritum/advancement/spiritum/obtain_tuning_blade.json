@@ -1,0 +1,36 @@
+{
+  "parent": "spiritum:spiritum/obtain_vat",
+  "criteria": {
+    "tuning_blade": {
+      "conditions": {
+        "items": [
+          {
+            "items": "spiritum:tuned_blade"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.spiritum.obtain_tuning_blade.description"
+    },
+    "frame": "goal",
+    "icon": {
+      "count": 1,
+      "id": "spiritum:tuned_blade"
+    },
+    "title": {
+      "translate": "advancements.spiritum.obtain_tuning_blade.title"
+    }
+  },
+  "requirements": [
+    [
+      "tuning_blade"
+    ]
+  ],
+  "rewards": {
+    "experience": 75
+  }
+}

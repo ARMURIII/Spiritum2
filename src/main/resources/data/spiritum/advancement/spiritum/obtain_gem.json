@@ -1,0 +1,32 @@
+{
+  "parent": "spiritum:spiritum/obtain_vat",
+  "criteria": {
+    "spirit_gem": {
+      "conditions": {
+        "items": [
+          {
+            "items": "spiritum:spirit_gem"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.spiritum.spirit_gem.description"
+    },
+    "icon": {
+      "count": 1,
+      "id": "spiritum:spirit_gem"
+    },
+    "title": {
+      "translate": "advancements.spiritum.spirit_gem.title"
+    }
+  },
+  "requirements": [
+    [
+      "spirit_gem"
+    ]
+  ]
+}

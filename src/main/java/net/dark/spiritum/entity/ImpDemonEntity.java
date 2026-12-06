@@ -1,14 +1,18 @@
 package net.dark.spiritum.entity;
 
-import net.dark.spiritum.magic.InteractionEffects;
+import net.dark.spiritum.magic.visual.InteractionEffects;
 import net.dark.spiritum.mixin.ItemPickupOwnerAccessor;
-import net.minecraft.entity.*;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.ItemEntity;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.data.*;
+import net.minecraft.entity.data.DataTracker;
+import net.minecraft.entity.data.TrackedData;
+import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.storage.*;
-import net.minecraft.util.math.*;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.world.World;
 
 import java.util.Comparator;
@@ -69,7 +73,7 @@ public class ImpDemonEntity extends OwnedDemonEntity {
                     dropped.setPickupDelay(20);
                     world.spawnEntity(dropped);
                 }
-                deliveryCooldown = 40;
+                deliveryCooldown = 20;
             }
             return;
         }
@@ -94,7 +98,7 @@ public class ImpDemonEntity extends OwnedDemonEntity {
                             .orElse(null);
             if (item != null) {
                 approach(item.getEntityPos(), 1.25);
-                if (squaredDistanceTo(item) < 1.5 && canSee(item)) {
+                if (squaredDistanceTo(item) < 2 && canSee(item)) {
                     dataTracker.set(CARRIED, item.getStack().copy());
                     item.discard();
                     InteractionEffects.magic(world, getEntityPos().add(0, .3, 0), false);

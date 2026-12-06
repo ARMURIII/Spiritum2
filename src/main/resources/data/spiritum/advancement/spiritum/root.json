@@ -1,0 +1,27 @@
+{
+  "criteria": {
+    "killed_something": {
+      "trigger": "minecraft:player_killed_entity"
+    }
+  },
+  "display": {
+    "announce_to_chat": false,
+    "background": "spiritum:gui/advancements/backgrounds/spiritum",
+    "description": {
+      "translate": "advancements.spiritum.root.description"
+    },
+    "icon": {
+      "count": 1,
+      "id": "spiritum:spirit_gem"
+    },
+    "show_toast": false,
+    "title": {
+      "translate": "advancements.spiritum.root.title"
+    }
+  },
+  "requirements": [
+    [
+      "killed_something"
+    ]
+  ]
+}

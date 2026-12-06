@@ -1,0 +1,31 @@
+{
+  "parent": "spiritum:spiritum/perform_ritual",
+  "criteria": {
+    "scroll": {
+      "conditions": {
+        "scroll": true
+      },
+      "trigger": "spiritum:ritual"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.spiritum.perform_with_scroll.description"
+    },
+    "icon": {
+      "count": 1,
+      "id": "spiritum:ritual_scroll"
+    },
+    "title": {
+      "translate": "advancements.spiritum.perform_with_scroll.title"
+    }
+  },
+  "requirements": [
+    [
+      "scroll"
+    ]
+  ],
+  "rewards": {
+    "experience": 15
+  }
+}

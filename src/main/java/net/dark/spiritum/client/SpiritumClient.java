@@ -2,18 +2,24 @@ package net.dark.spiritum.client;
 
 import net.dark.spiritum.Spiritum;
 import net.dark.spiritum.block.HexedCandleBlock;
+import net.dark.spiritum.client.block.HexingTableRenderer;
 import net.dark.spiritum.client.block.PedestalRenderer;
 import net.dark.spiritum.client.block.VatRenderer;
+import net.dark.spiritum.client.entity.DemonRenderers;
+import net.dark.spiritum.client.hud.SelectedSlotCrosshair;
+import net.dark.spiritum.client.hud.SigilCrosshair;
+import net.dark.spiritum.client.hud.VatHudTooltip;
+import net.dark.spiritum.client.item.TunedBladeGuidance;
+import net.dark.spiritum.client.item.TunedBladeInHandAnimation;
+import net.dark.spiritum.client.particle.SpiritParticles;
 import net.dark.spiritum.event.vanilla.ItemPreTooltipCallback;
-import net.dark.spiritum.item.BottleOfHadesItem;
-import net.dark.spiritum.item.GemSocketTooltipData;
-import net.dark.spiritum.item.SpiritBinding;
-import net.dark.spiritum.item.TunedBladeItem;
+import net.dark.spiritum.item.*;
+import net.dark.spiritum.magic.alchemy.LiquidPotion;
 import net.dark.spiritum.registry.SpiritumContent;
 import net.dark.spiritum.registry.SpiritumRegistries;
 import net.dark.spiritum.registry.SpiritumVatLiquids;
-import net.dark.spiritum.vat.LiquidPotion;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.fabricmc.fabric.api.client.render.fluid.v1.FluidRenderHandlerRegistry;
 import net.fabricmc.fabric.api.client.render.fluid.v1.SimpleFluidRenderHandler;
 import net.fabricmc.fabric.api.client.rendering.v1.BlockRenderLayerMap;
@@ -28,6 +34,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.BlockRenderLayer;
 import net.minecraft.client.render.block.entity.BlockEntityRendererFactories;
 import net.minecraft.component.type.PotionContentsComponent;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.fluid.Fluid;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.item.tooltip.TooltipType;
@@ -48,6 +55,10 @@ public class SpiritumClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         TunedBladeGuidance.initialize();
+        ClientEntityEvents.ENTITY_UNLOAD.register((entity,world)-> {
+            if (entity instanceof LivingEntity)
+                TunedBladeInHandAnimation.e.remove(entity.getUuid());
+        });
         DemonRenderers.initialize();
         SpiritParticles.initialize();
         TooltipComponentCallback.EVENT.register(
@@ -55,8 +66,11 @@ public class SpiritumClient implements ClientModInitializer {
                         data instanceof GemSocketTooltipData gem
                                 ? new GemSocketTooltip(gem)
                                 : null);
+
         BlockEntityRendererFactories.register(SpiritumContent.PEDESTAL_ENTITY, PedestalRenderer::new);
         BlockEntityRendererFactories.register(SpiritumContent.VAT_ENTITY, VatRenderer::new);
+        BlockEntityRendererFactories.register(SpiritumContent.HEXING_ENTITY, HexingTableRenderer::new);
+
         BlockRenderLayerMap.putBlock(SpiritumContent.HEXED_CANDLE, BlockRenderLayer.CUTOUT);
         BlockRenderLayerMap.putBlock(SpiritumContent.ALCHEMY_VAT, BlockRenderLayer.CUTOUT);
         ColorProviderRegistry.BLOCK.register(
@@ -117,9 +131,16 @@ public class SpiritumClient implements ClientModInitializer {
                                                 "tooltip.spiritum.bottle_contents",
                                                 BottleOfHadesItem.count(stack))
                                         .formatted(Formatting.AQUA));
+                    if (stack.isOf(SpiritumContent.RITUAL_SCROLL) && RitualScrollItem.storedRitual(stack) != null)
+                        lines.add(
+                                    Text.translatable(RitualScrollItem.storedRitual(stack).toTranslationKey("ritual"))
+                                        .formatted(Formatting.GRAY));
                 });
+
         HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR,
-            Spiritum.id("vat_tooltip"),VatHudTooltip::render);
+            Spiritum.id("vat_tooltip"), VatHudTooltip::render);
+        HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, SigilCrosshair::get);
+        HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, SelectedSlotCrosshair::get);
 
         for (Fluid fluid : SpiritumRegistries.VAT_LIQUID) {
             if (fluid instanceof LiquidPotion liquidPotion) {
@@ -144,6 +165,13 @@ public class SpiritumClient implements ClientModInitializer {
         }
         FluidRenderHandlerRegistry.INSTANCE.register(SpiritumVatLiquids.MILK_LIQUID,
             new SimpleFluidRenderHandler(Spiritum.id("block/milk_still"), SimpleFluidRenderHandler.WATER_FLOWING) {
+                @Override
+                public int getFluidColor(@Nullable BlockRenderView view, @Nullable BlockPos pos, FluidState state) {
+                    return 0xFFFFFF;
+                }
+        });
+        FluidRenderHandlerRegistry.INSTANCE.register(SpiritumVatLiquids.BALM_LIQUID,
+            new SimpleFluidRenderHandler(Spiritum.id("block/balm_still"), SimpleFluidRenderHandler.WATER_FLOWING) {
                 @Override
                 public int getFluidColor(@Nullable BlockRenderView view, @Nullable BlockPos pos, FluidState state) {
                     return 0xFFFFFF;

@@ -1,6 +1,6 @@
 package net.dark.spiritum.item;
 
-import net.dark.spiritum.magic.InteractionEffects;
+import net.dark.spiritum.magic.visual.InteractionEffects;
 import net.dark.spiritum.registry.SpiritumContent;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.ItemEntity;

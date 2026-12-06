@@ -2,9 +2,9 @@ package net.dark.spiritum.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import net.dark.spiritum.magic.alchemy.LiquidPotion;
+import net.dark.spiritum.magic.alchemy.VatLiquid;
 import net.dark.spiritum.registry.SpiritumRegistries;
-import net.dark.spiritum.vat.LiquidPotion;
-import net.dark.spiritum.vat.VatLiquid;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariantAttributes;
 import net.minecraft.text.Text;

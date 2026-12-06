@@ -1,19 +1,29 @@
 package net.dark.spiritum.entity;
 
-import net.minecraft.entity.*;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.SpawnGroup;
 import net.minecraft.entity.ai.control.FlightMoveControl;
-import net.minecraft.entity.ai.pathing.*;
-import net.minecraft.entity.attribute.*;
+import net.minecraft.entity.ai.pathing.BirdNavigation;
+import net.minecraft.entity.ai.pathing.EntityNavigation;
+import net.minecraft.entity.attribute.DefaultAttributeContainer;
+import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.data.*;
-import net.minecraft.entity.mob.*;
+import net.minecraft.entity.data.DataTracker;
+import net.minecraft.entity.data.TrackedData;
+import net.minecraft.entity.data.TrackedDataHandlerRegistry;
+import net.minecraft.entity.mob.MobEntity;
+import net.minecraft.entity.mob.PathAwareEntity;
 import net.minecraft.entity.passive.TameableEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.storage.*;
-import net.minecraft.text.Text;
-import net.minecraft.util.*;
-import net.minecraft.util.math.*;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
+import net.minecraft.util.Uuids;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 
 import java.util.Comparator;
@@ -131,7 +141,7 @@ public abstract class OwnedDemonEntity extends PathAwareEntity {
 
     protected void approach(Vec3d destination, double speed) {
         if (age % 10 == 0 || getNavigation().isIdle())
-            getNavigation().startMovingTo(destination.x, destination.y, destination.z, speed);
+            getNavigation().startMovingAlong(getNavigation().findPathTo(destination.x, destination.y, destination.z, 0), speed);
         getLookControl().lookAt(destination.x, destination.y, destination.z);
     }
 

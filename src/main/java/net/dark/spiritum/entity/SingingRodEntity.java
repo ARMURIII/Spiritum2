@@ -1,13 +1,27 @@
 package net.dark.spiritum.entity;
 
-import net.dark.spiritum.magic.Resonance;
-import net.minecraft.entity.*;
-import net.minecraft.entity.attribute.*;
-import net.minecraft.entity.data.*;
+import net.dark.spiritum.magic.resonance.Resonance;
+import net.minecraft.advancement.criterion.Criteria;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.MovementType;
+import net.minecraft.entity.attribute.DefaultAttributeContainer;
+import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.entity.data.DataTracker;
+import net.minecraft.entity.data.TrackedData;
+import net.minecraft.entity.data.TrackedDataHandlerRegistry;
+import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.mob.PathAwareEntity;
+import net.minecraft.registry.tag.DamageTypeTags;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.storage.*;
+import net.minecraft.sound.SoundEvent;
+import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.world.World;
+import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
 
@@ -65,7 +79,7 @@ public class SingingRodEntity extends PathAwareEntity {
         if (getEntityWorld() instanceof ServerWorld server
                 && !group().isEmpty()
                 && server.getPersistentStateManager()
-                        .getOrCreate(net.dark.spiritum.magic.DissolvedRodGroups.TYPE)
+                        .getOrCreate(net.dark.spiritum.magic.resonance.DissolvedRodGroups.TYPE)
                         .contains(group())) {
             discard();
             return;
@@ -89,6 +103,81 @@ public class SingingRodEntity extends PathAwareEntity {
     public void onDeath(net.minecraft.entity.damage.DamageSource source) {
         super.onDeath(source);
         Resonance.dissolve(this);
+    }
+
+    @Override
+    protected @Nullable SoundEvent getHurtSound(DamageSource source) {
+        return SoundEvents.BLOCK_AMETHYST_BLOCK_BREAK;
+    }
+
+    @Override
+    public void addDeathParticles() {
+    }
+
+    @Override
+    public boolean damage(ServerWorld world, DamageSource source, float amount) {
+        if (this.isInvulnerableTo(world, source)) {
+            return false;
+        } else if (this.isDead()) {
+            return false;
+        } else if (source.isIn(DamageTypeTags.IS_FIRE) && this.hasStatusEffect(StatusEffects.FIRE_RESISTANCE)) {
+            return false;
+        } else {
+            if (this.isSleeping()) {
+                this.wakeUp();
+            }
+
+            this.despawnCounter = 0;
+            if (amount < 0.0F) {
+                amount = 0.0F;
+            }
+
+            float g = this.getDamageBlockedAmount(world, source, amount);
+            amount -= g;
+            boolean bl = g > 0.0F;
+
+            if (Float.isNaN(amount) || Float.isInfinite(amount)) {
+                amount = Float.MAX_VALUE;
+            }
+
+            boolean bl2 = true;
+            if (this.timeUntilRegen > 10.0F && !source.isIn(DamageTypeTags.BYPASSES_COOLDOWN)) {
+                if (amount <= this.lastDamageTaken) {
+                    return false;
+                }
+
+                this.applyDamage(world, source, amount - this.lastDamageTaken);
+                this.lastDamageTaken = amount;
+                bl2 = false;
+            } else {
+                this.lastDamageTaken = amount;
+                this.timeUntilRegen = 20;
+                this.applyDamage(world, source, amount);
+                this.maxHurtTime = 10;
+                this.hurtTime = this.maxHurtTime;
+            }
+            if (bl2)
+                world.sendEntityDamage(this, source);
+
+            if (this.isDead())
+                    this.onDeath(source);
+            else if (bl2)
+                this.playHurtSound(source);
+
+
+            boolean bl3 = !bl || amount > 0.0F;
+
+            if (source.getAttacker() instanceof ServerPlayerEntity serverPlayer)
+                Criteria.PLAYER_HURT_ENTITY.trigger(serverPlayer, this, source, amount, amount, bl);
+
+
+            return bl3;
+        }
+    }
+
+    @Override
+    public boolean isMobOrPlayer() {
+        return false;
     }
 
     @Override

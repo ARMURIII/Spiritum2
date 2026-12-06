@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "AA",
+    "WW",
+    "WW"
+  ],
+  "key": {
+    "A": "spiritum:argent_ingot",
+    "W": "#minecraft:planks"
+  },
+  "result": {
+    "id": "spiritum:hexing_table",
+    "count": 1
+  }
+}

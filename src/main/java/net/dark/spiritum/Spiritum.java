@@ -1,15 +1,21 @@
 package net.dark.spiritum;
 
+import net.dark.spiritum.advancement.SpiritumCriteria;
+import net.dark.spiritum.block.entity.HexingTableBlockEntity;
 import net.dark.spiritum.block.entity.OfferingBlockEntity;
-import net.dark.spiritum.magic.CandleHarvest;
-import net.dark.spiritum.magic.RingMagic;
-import net.dark.spiritum.magic.Warding;
-import net.dark.spiritum.recipe.AlchemyRecipe;
+import net.dark.spiritum.magic.alchemy.AlchemyRecipe;
+import net.dark.spiritum.magic.ring.RingMagic;
+import net.dark.spiritum.magic.ritual.SpiritumRituals;
+import net.dark.spiritum.magic.ritual.statics.Warding;
+import net.dark.spiritum.network.SelectedHexingSlotPayload;
+import net.dark.spiritum.network.TunedBladeTargetPayload;
 import net.dark.spiritum.registry.*;
+import net.dark.spiritum.world.CandleHarvest;
 import net.dark.spiritum.world.SpiritumWorld;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Identifier;
 
@@ -24,19 +30,32 @@ public class Spiritum implements ModInitializer {
     public void onInitialize() {
         PayloadTypeRegistry.playS2C()
                 .register(
-                        net.dark.spiritum.network.TunedBladeTargetPayload.ID,
-                        net.dark.spiritum.network.TunedBladeTargetPayload.CODEC
+                    TunedBladeTargetPayload.ID,
+                    TunedBladeTargetPayload.CODEC
                 );
+        PayloadTypeRegistry.playC2S()
+                .register(
+                    SelectedHexingSlotPayload.ID,
+                    SelectedHexingSlotPayload.CODEC
+                );
+        ServerPlayNetworking.registerGlobalReceiver(
+            SelectedHexingSlotPayload.ID,
+            (payload, context) -> {
+                if (context.player().getEntityWorld().getBlockEntity(payload.pos()) instanceof HexingTableBlockEntity hexingTable) {
+                    hexingTable.select(payload.slot());
+                }
+            });
 
         SpiritumRegistryKeys.initialize();
         SpiritumRegistries.initialize();
-
+        SpiritumRituals.NONE.result();
         SpiritumVatLiquids.initialize();
         SpiritumContent.initialize();
         AlchemyRecipe.initialize();
         SpiritumEntities.initialize();
         SpiritumParticles.initialize();
         SpiritumWorld.initialize();
+        SpiritumCriteria.initialize();
         CandleHarvest.initialize();
         Warding.initialize();
         RingMagic.initialize();

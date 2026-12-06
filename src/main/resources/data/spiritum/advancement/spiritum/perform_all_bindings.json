@@ -1,0 +1,53 @@
+{
+  "parent": "spiritum:spiritum/perform_binding",
+  "criteria": {
+    "imp": {
+      "conditions": {
+        "rite": "spiritum:imp_binding"
+      },
+      "trigger": "spiritum:ritual"
+    },
+    "lemure": {
+      "conditions": {
+        "rite": "spiritum:lemure_binding"
+      },
+      "trigger": "spiritum:ritual"
+    },
+    "leech": {
+      "conditions": {
+        "rite": "spiritum:leech_binding"
+      },
+      "trigger": "spiritum:ritual"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.spiritum.perform_all_bindings.description"
+    },
+    "frame": "goal",
+    "icon": {
+      "count": 1,
+      "id": "spiritum:bottle_of_hades",
+      "components": {
+        "minecraft:enchantment_glint_override": true
+      }
+    },
+    "title": {
+      "translate": "advancements.spiritum.perform_all_bindings.title"
+    }
+  },
+  "requirements": [
+    [
+      "imp"
+    ],
+    [
+      "lemure"
+    ],
+    [
+      "leech"
+    ]
+  ],
+  "rewards": {
+    "experience": 75
+  }
+}

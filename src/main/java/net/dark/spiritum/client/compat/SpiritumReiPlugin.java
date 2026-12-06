@@ -1,44 +1,30 @@
 package net.dark.spiritum.client.compat;
 
-import me.shedaniel.math.*;
-import me.shedaniel.rei.api.client.gui.Renderer;
-import me.shedaniel.rei.api.client.gui.widgets.*;
 import me.shedaniel.rei.api.client.plugins.REIClientPlugin;
-import me.shedaniel.rei.api.client.registry.category.*;
-import me.shedaniel.rei.api.client.registry.display.*;
-import me.shedaniel.rei.api.common.category.CategoryIdentifier;
-import me.shedaniel.rei.api.common.display.Display;
-import me.shedaniel.rei.api.common.entry.*;
-import me.shedaniel.rei.api.common.util.*;
-
-import net.dark.spiritum.registry.SpiritumContent;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-
-import java.util.*;
+import me.shedaniel.rei.api.client.registry.category.CategoryRegistry;
+import me.shedaniel.rei.api.client.registry.display.DisplayRegistry;
 
 public final class SpiritumReiPlugin implements REIClientPlugin {
-    public static final CategoryIdentifier<MagicDisplay> RITUALS =
+    /*public static final CategoryIdentifier<MagicDisplay> RITUALS =
             CategoryIdentifier.of("spiritum", "rituals");
     public static final CategoryIdentifier<MagicDisplay> ALCHEMY =
-            CategoryIdentifier.of("spiritum", "alchemy");
+            CategoryIdentifier.of("spiritum", "alchemy");*/
 
     @Override
     public void registerCategories(CategoryRegistry registry) {
-        registry.add(new Category(false));
-        registry.add(new Category(true));
-        registry.addWorkstations(RITUALS, EntryStacks.of(SpiritumContent.RITUAL_PEDESTAL));
-        registry.addWorkstations(ALCHEMY, EntryStacks.of(SpiritumContent.ALCHEMY_VAT));
+        //registry.add(new Category(false));
+        //registry.add(new Category(true));
+        //registry.addWorkstations(RITUALS, EntryStacks.of(SpiritumContent.RITUAL_PEDESTAL));
+        //registry.addWorkstations(ALCHEMY, EntryStacks.of(SpiritumContent.ALCHEMY_VAT));
     }
 
     @Override
     public void registerDisplays(DisplayRegistry registry) {
-        OfferingRecipeView.rituals().forEach(view -> registry.add(new MagicDisplay(view)));
+        //OfferingRecipeView.rituals().forEach(view -> registry.add(new MagicDisplay(view)));
         //AlchemyRecipeView.alchemyRecipes().forEach(view -> registry.add(new MagicDisplay(view)));
     }
 
-    public record MagicDisplay(OfferingRecipeView view) implements Display {
+    /*public record MagicDisplay(OfferingRecipeView view) implements Display {
         @Override
         public List<EntryIngredient> getInputEntries() {
             return view.inputs().stream().map(EntryIngredients::of).toList();
@@ -70,9 +56,9 @@ public final class SpiritumReiPlugin implements REIClientPlugin {
                 getSerializer() {
             return null;
         }
-    }
+    }*/
 
-    private static final class Category implements DisplayCategory<MagicDisplay> {
+    /*private static final class Category implements DisplayCategory<MagicDisplay> {
         private final boolean alchemy;
 
         Category(boolean alchemy) {
@@ -146,5 +132,5 @@ public final class SpiritumReiPlugin implements REIClientPlugin {
                             }));
             return widgets;
         }
-    }
+    }*/
 }

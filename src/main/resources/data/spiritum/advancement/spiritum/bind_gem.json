@@ -1,0 +1,32 @@
+{
+  "parent": "spiritum:spiritum/obtain_gem",
+  "criteria": {
+    "bind": {
+      "conditions": {},
+      "trigger": "spiritum:binding"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.spiritum.bind_gem.description"
+    },
+    "icon": {
+      "count": 1,
+      "id": "spiritum:spirit_gem",
+      "components": {
+        "minecraft:enchantment_glint_override": true
+      }
+    },
+    "title": {
+      "translate": "advancements.spiritum.bind_gem.title"
+    }
+  },
+  "requirements": [
+    [
+      "bind"
+    ]
+  ],
+  "rewards": {
+    "experience": 20
+  }
+}

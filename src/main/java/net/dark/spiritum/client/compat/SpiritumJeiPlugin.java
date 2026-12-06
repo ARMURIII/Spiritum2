@@ -19,10 +19,16 @@ import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import mezz.jei.common.platform.Services;
 import mezz.jei.library.plugins.vanilla.ingredients.fluid.FluidStackListFactory;
-import net.dark.spiritum.recipe.AlchemyRecipe;
+import net.dark.spiritum.Spiritum;
+import net.dark.spiritum.block.entity.CandleBlockEntity;
+import net.dark.spiritum.magic.alchemy.AlchemyRecipe;
+import net.dark.spiritum.magic.alchemy.LiquidPotion;
+import net.dark.spiritum.magic.ritual.SpiritumRituals;
+import net.dark.spiritum.magic.ritual.rites.Ritual;
 import net.dark.spiritum.registry.SpiritumContent;
 import net.dark.spiritum.registry.SpiritumRegistries;
-import net.dark.spiritum.vat.LiquidPotion;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariantAttributes;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
@@ -34,14 +40,18 @@ import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.potion.Potions;
+import net.minecraft.recipe.RecipeEntry;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.crash.CrashException;
 import net.minecraft.util.crash.CrashReport;
 import net.minecraft.util.crash.CrashReportSection;
+import net.minecraft.util.dynamic.Range;
 import org.joml.Matrix3x2f;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @JeiPlugin
@@ -91,10 +101,10 @@ public final class SpiritumJeiPlugin implements IModPlugin {
         runtime = null;
     }
 
-    public static final IRecipeType<OfferingRecipeView> RITUALS =
-            IRecipeType.create("spiritum", "rituals", OfferingRecipeView.class);
-    public static final IRecipeType<AlchemyRecipeView> ALCHEMY =
-            IRecipeType.create("spiritum", "alchemy", AlchemyRecipeView.class);
+    public static final IRecipeType<Ritual> RITUALS =
+            IRecipeType.create("spiritum", "rituals", Ritual.class);
+    public static final IRecipeType<AlchemyRecipe> ALCHEMY =
+            IRecipeType.create("spiritum", "alchemy", AlchemyRecipe.class);
 
     @Override
     public Identifier getPluginUid() {
@@ -108,9 +118,11 @@ public final class SpiritumJeiPlugin implements IModPlugin {
 
     @Override
     public void registerRecipes(IRecipeRegistration registration) {
-        if (FabricLoader.getInstance().isModLoaded("emi")) return;
-        registration.addRecipes(RITUALS, OfferingRecipeView.rituals());
-        registration.addRecipes(ALCHEMY, AlchemyRecipeView.alchemyRecipes());
+        registration.addRecipes(RITUALS, SpiritumRegistries.RITUAL.stream().toList().stream().filter(r->r != SpiritumRituals.NONE).toList());
+        registration.addRecipes(ALCHEMY,
+            MinecraftClient.getInstance().world.getRecipeManager()
+            .getSynchronizedRecipes().getAllOfType(AlchemyRecipe.TYPE).stream().map(RecipeEntry::value).toList()
+        );
     }
 
     @Override
@@ -128,10 +140,10 @@ public final class SpiritumJeiPlugin implements IModPlugin {
         );
     }
 
-    private record OfferingCategory() implements IRecipeCategory<OfferingRecipeView> {
+    private record OfferingCategory() implements IRecipeCategory<Ritual> {
 
         @Override
-        public IRecipeType<OfferingRecipeView> getRecipeType() {
+        public IRecipeType<Ritual> getRecipeType() {
                 return RITUALS;
         }
 
@@ -156,43 +168,47 @@ public final class SpiritumJeiPlugin implements IModPlugin {
         }
 
         @Override
-        public Identifier getIdentifier(OfferingRecipeView recipe) {
-            //if (IRecipeCategory.super.getIdentifier(recipe) != null)
-            //return IRecipeCategory.super.getIdentifier(recipe);
-            return recipe.recipe().id();
+        public Identifier getIdentifier(Ritual recipe) {
+            return recipe.id();
         }
 
         @Override
         public void setRecipe(
-            IRecipeLayoutBuilder builder, OfferingRecipeView view, IFocusGroup focuses) {
-            var inputs = view.inputs();
+            IRecipeLayoutBuilder builder, Ritual rite, IFocusGroup focuses) {
+            var inputs = new ArrayList<>(rite.offerings().entrySet());
             for (int i = 0; i < inputs.size(); i++)
                 builder.addSlot(RecipeIngredientRole.INPUT, 4 + (i % 4) * 24, 22 + (i / 4) * 24)
-                    .addItemStacks(List.of(inputs.get(i)));
+                    .add(inputs.get(i).getKey().getMatchingItems().toList().getFirst().value().getDefaultStack().copyWithCount(inputs.get(i).getValue()));
 
-            var length = view.output().isEmpty() ? getWidth()-24 : 96;
-            var spirits = view.spirits();
+            var length = getWidth()-24;
+            var spirits = spirits(rite);
             if (spirits.size() == 1)
                 builder.addSlot(RecipeIngredientRole.INPUT, 4, 46)
                     .addItemStacks(List.of(spirits.getFirst()));
             else
                 for (int i = 0; i < spirits.size(); i++) {
-                    if (spirits.get(i).isOf(SpiritumContent.SPIRIT_GEM) && view.recipe().ownerCandles().minInclusive() != view.recipe().ownerCandles().maxInclusive()) {
-                        builder.addSlot(RecipeIngredientRole.INPUT, 4 + Math.round(i * length / (7f)), 46)
-                            .add(spirits.get(i));
-                    } else
-                        builder.addSlot(RecipeIngredientRole.INPUT, 4 + Math.round(i * length / (7f)), 46)
-                            .addItemStacks(List.of(spirits.get(i),ItemStack.EMPTY));
+                    builder.addSlot(RecipeIngredientRole.INPUT, 4 + Math.round(i * length / (7f)), 46)
+                        .add(spirits.get(i));
                 }
 
-            if (!view.output().isEmpty())
+            if (!rite.result().isEmpty())
                 builder.addSlot(RecipeIngredientRole.OUTPUT, 160, 34)
-                    .addItemStacks(List.of(view.output()));
+                    .addItemStacks(List.of(rite.result()));
+        }
+
+        public List<ItemStack> spirits(Ritual rite) {
+            var spirits = new ArrayList<ItemStack>();
+            for (Map.Entry<Integer, Range<Integer>> entry : rite.candles().entrySet()) {
+                for (int i = 0; i < entry.getValue().maxInclusive(); i++) {
+                    spirits.add(CandleBlockEntity.getFlameItem(entry.getKey()).getDefaultStack());
+                }
+            }
+            return spirits;
         }
 
         @Override
         public void draw(
-            OfferingRecipeView view,
+            Ritual rite,
             IRecipeSlotsView slots,
             DrawContext draw,
             double mouseX,
@@ -200,10 +216,10 @@ public final class SpiritumJeiPlugin implements IModPlugin {
         )
         {
             var font = MinecraftClient.getInstance().textRenderer;
-            draw.drawText(font, view.title(), 2, 2, 0xff555555, false);
+            draw.drawText(font, Text.translatable(rite.id().toTranslationKey("ritual")), 2, 2, 0xff555555, false);
 
-            var spirits = view.spirits();
-            var length = view.output().isEmpty() ? getWidth()-24 : 96;
+            var spirits = spirits(rite);
+            var length = getWidth()-24;
             if (spirits.isEmpty()); // skips if empty
             else if (spirits.size() == 1)
                 drawCandle(0, 53, draw);
@@ -211,9 +227,9 @@ public final class SpiritumJeiPlugin implements IModPlugin {
                 for (int i = 0; i < spirits.size(); i++)
                         drawCandle(Math.round(i * length / (7f)), 53, draw);
 
-            if (!view.output().isEmpty()) draw.drawText(font, "→", 130, 38, 0xff555555, false);
+            if (!rite.result().isEmpty()) draw.drawText(font, "→", 130, 38, 0xff555555, false);
             int y = 76;
-            for (Text note : view.notes()) {
+            for (Text note : notes(rite)) {
                 for (var line : font.wrapLines(note, 186)) {
                     draw.drawText(font, line, 2, y, 0xff555555, false);
                     y += 10;
@@ -244,12 +260,36 @@ public final class SpiritumJeiPlugin implements IModPlugin {
                 }
             }
         }
+
+        public static List<Text> notes(Ritual rite) {
+            List<Text> notes = new ArrayList<>();
+            var ordinary = rite.candles().getOrDefault(4,new Range<>(0));
+            var ownerCandles = rite.candles().getOrDefault(5,new Range<>(0));
+            if (ownerCandles.minInclusive() == ownerCandles.maxInclusive()
+                && ownerCandles.minInclusive() != 0
+            )
+                notes.add(Text.translatable("viewer.spiritum.bound_candles", ordinary.minInclusive(),ownerCandles.minInclusive()));
+            else if (ownerCandles.maxInclusive()>0)
+                notes.add(Text.translatable("viewer.spiritum.optional_candles", ordinary.minInclusive(),ownerCandles.minInclusive(),ownerCandles.maxInclusive()));
+            else notes.add(Text.translatable("viewer.spiritum.candles", ordinary.minInclusive()));
+            notes.add(
+                Text.translatable(
+                    rite.persistent()
+                        ? "viewer.spiritum.persistent"
+                        : "viewer.spiritum.instant"));
+            notes.add(Text.translatable("viewer.spiritum.effect." + rite.id().getPath()));
+            if (rite.id().getPath().endsWith("_binding"))
+                notes.add(Text.translatable("viewer.spiritum.binding_return"));
+            else if (rite.id().getPath().equals("withering"))
+                notes.add(Text.translatable("viewer.spiritum.bound_protection"));
+            return notes;
+        }
     }
 
-    private record AlchemyCategory() implements IRecipeCategory<AlchemyRecipeView> {
+    private record AlchemyCategory() implements IRecipeCategory<AlchemyRecipe> {
 
         @Override
-        public IRecipeType<AlchemyRecipeView> getRecipeType() {
+        public IRecipeType<AlchemyRecipe> getRecipeType() {
                 return ALCHEMY;
         }
 
@@ -274,47 +314,58 @@ public final class SpiritumJeiPlugin implements IModPlugin {
         }
 
         @Override
-        public Identifier getIdentifier(AlchemyRecipeView recipe) {
-            return recipe.recipe().id().getValue();
+        public Identifier getIdentifier(AlchemyRecipe recipe) {
+            return MinecraftClient.getInstance().world.getRecipeManager().getSynchronizedRecipes()
+                .getAllOfType(AlchemyRecipe.TYPE).stream().filter(e->e.value()==recipe)
+                .findFirst().map(e->e.id().getValue()).orElse(Spiritum.id("none"));
         }
 
         @Override
         public void setRecipe(
-            IRecipeLayoutBuilder builder, AlchemyRecipeView view, IFocusGroup focuses) {
-            var inputs = view.inputs();
+            IRecipeLayoutBuilder builder, AlchemyRecipe alchemy, IFocusGroup focuses) {
+            var inputs = alchemy.ingredients();
             for (int i = 0; i < inputs.size(); i++)
                 builder.addSlot(RecipeIngredientRole.INPUT, 4 + (i % 4) * 24, 22 + (i / 4) * 24)
-                    .addItemStacks(List.of(inputs.get(i)));
+                    .add(inputs(alchemy).get(i));
 
-            if (view.fluid() != Fluids.EMPTY) {
+            if (alchemy.fluid() != Fluids.EMPTY) {
                 builder.addSlot(RecipeIngredientRole.INPUT, 4, 46)
                     .setFluidRenderer(Services.PLATFORM.getFluidHelper().bucketVolume(), false, 16, 16)
-                    .add(view.fluid());
-                if (view.fluid().getBucketItem() != null && !view.fluid().getBucketItem().getDefaultStack().isEmpty())
+                    .add(alchemy.fluid());
+                if (alchemy.fluid().getBucketItem() != null && !alchemy.fluid().getBucketItem().getDefaultStack().isEmpty())
                     builder.addInvisibleIngredients(RecipeIngredientRole.INPUT)
-                        .add(view.fluid().getBucketItem());
-                else if (view.fluid() instanceof LiquidPotion liquidPotion)
+                        .add(alchemy.fluid().getBucketItem());
+                else if (alchemy.fluid() instanceof LiquidPotion liquidPotion)
                     builder.addInvisibleIngredients(RecipeIngredientRole.INPUT)
                         .add(PotionContentsComponent.createStack(Items.POTION, Optional.ofNullable(LiquidPotion.ofFluid(liquidPotion)).orElse(Potions.WATER)));
             }
 
-            if (!view.output().isEmpty())
+            if (alchemy.result().left().isPresent())
                 builder.addSlot(RecipeIngredientRole.OUTPUT, 160, 34)
                     .setOutputSlotBackground()
-                    .addItemStacks(List.of(view.output()));
+                    .add(alchemy.result().left().orElse(ItemStack.EMPTY));
+            if (alchemy.result().right().isPresent())
+                builder.addSlot(RecipeIngredientRole.OUTPUT, 160, 34)
+                    .setOutputSlotBackground()
+                    .add(alchemy.result().right().orElse(Fluids.EMPTY));
+        }
+
+        public List<ItemStack> inputs(AlchemyRecipe alchemy) {
+            List<ItemStack> inputs = new ArrayList<>();
+            alchemy.ingredients().forEach((item, count) -> inputs.add(new ItemStack(item, count)));
+            return inputs;
         }
 
         @Override
-        public void createRecipeExtras(IRecipeExtrasBuilder builder, AlchemyRecipeView view, IFocusGroup focuses) {
+        public void createRecipeExtras(IRecipeExtrasBuilder builder, AlchemyRecipe view, IFocusGroup focuses) {
             IRecipeCategory.super.createRecipeExtras(builder, view, focuses);
-            if (!view.output().isEmpty())
-                builder.addAnimatedRecipeArrow(view.recipe().value().duration())
-                    .setPosition(120, 34);
+            builder.addAnimatedRecipeArrow(view.duration())
+                .setPosition(120, 34);
         }
 
         @Override
         public void draw(
-            AlchemyRecipeView view,
+            AlchemyRecipe alchemy,
             IRecipeSlotsView slots,
             DrawContext draw,
             double mouseX,
@@ -322,15 +373,27 @@ public final class SpiritumJeiPlugin implements IModPlugin {
         )
         {
             var font = MinecraftClient.getInstance().textRenderer;
-            draw.drawText(font, view.title(), 2, 2, 0xff555555, false);
+            draw.drawText(
+                font,
+                alchemy.result().map(ItemStack::getName, f-> FluidVariantAttributes.getName(FluidVariant.of(f))),
+                2, 2, 0xff555555, false
+            );
 
             int y = 76;
-            for (Text note : view.notes()) {
+            for (Text note : notes(alchemy)) {
                 for (var line : font.wrapLines(note, 186)) {
                     draw.drawText(font, line, 2, y, 0xff555555, false);
                     y += 10;
                 }
             }
+        }
+        public List<Text> notes(AlchemyRecipe alchemy) {
+            if (alchemy.duration() == 0)
+                return List.of(Text.translatable("viewer.spiritum.vat_instant"));
+            String duration = alchemy.duration() % 20 == 0 ?
+                Integer.toString(alchemy.duration()/20) :
+                Float.toString(alchemy.duration()/20f);
+            return List.of(Text.translatable("viewer.spiritum.vat_duration", duration));
         }
     }
 }

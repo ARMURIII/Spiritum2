@@ -6,6 +6,7 @@ import net.dark.spiritum.client.AnimationAngles;
 import net.fabricmc.fabric.api.transfer.v1.client.fluid.FluidVariantRendering;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayers;
@@ -57,13 +58,13 @@ public class VatRenderer
         state.fluid = vat.getFluid() == Fluids.EMPTY ? vat.getPrevFluid() : vat.getFluid();
         state.color = vat.getColor();
         state.height = vat.getHeight(tickProgress);
-        state.waveFactor = Math.min((1/(vat.getBoilingFactor(tickProgress)*vat.getBoilingFactor(tickProgress))),3.5f)*0.03f;
+        state.waveFactor = Math.min((1/Math.max(1/4f,vat.getBoilingFactor(tickProgress)*vat.getBoilingFactor(tickProgress))),3.5f)*0.03f;
         if (vat.getFluid() == Fluids.EMPTY && vat.getPrevFluid() == Fluids.EMPTY)
             state.height = 0f;
         state.rotation =
-            vat.getWorld() == null || state.height == 0f
+            state.height == 0f
                 ? 0
-                : AnimationAngles.vat(vat.getWorld().getTime(), tickProgress,30f/Math.max(0.25f,state.fluid.getTickRate(vat.getWorld())));
+                : AnimationAngles.vat(MinecraftClient.getInstance().inGameHud.getTicks(), tickProgress,30f/Math.max(0.25f,state.fluid.getTickRate(vat.getWorld())));
     }
 
     @Override

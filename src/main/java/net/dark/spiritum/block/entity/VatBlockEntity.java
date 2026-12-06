@@ -1,16 +1,17 @@
 package net.dark.spiritum.block.entity;
 
-import net.dark.spiritum.magic.*;
+import net.dark.spiritum.magic.alchemy.AlchemyRecipe;
+import net.dark.spiritum.magic.alchemy.LiquidPotion;
+import net.dark.spiritum.magic.alchemy.VatLiquid;
+import net.dark.spiritum.magic.visual.InteractionEffects;
 import net.dark.spiritum.mixin.accessor.BucketItemAccessor;
 import net.dark.spiritum.mixin.accessor.EntityAccessor;
 import net.dark.spiritum.registry.SpiritumContent;
-import net.dark.spiritum.recipe.AlchemyRecipe;
 import net.dark.spiritum.registry.SpiritumRegistries;
-import net.dark.spiritum.vat.LiquidPotion;
-import net.minecraft.block.*;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.PotionContentsComponent;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.player.PlayerEntity;
@@ -23,11 +24,15 @@ import net.minecraft.recipe.RecipeEntry;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
-import net.minecraft.storage.*;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.math.*;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.World;
 import net.minecraft.world.event.GameEvent;
@@ -68,11 +73,6 @@ public class VatBlockEntity extends OfferingBlockEntity {
 
     public Fluid getPrevFluid() {
         return Optional.ofNullable(prevFluid).orElse(Fluids.EMPTY);
-    }
-
-    @Override
-    public void changed() {
-        super.changed();
     }
 
     private int calculateColor() {
@@ -159,12 +159,13 @@ public class VatBlockEntity extends OfferingBlockEntity {
         if (player != null)
             player.setStackInHand(
                 hand, ItemUsage.exchangeStack(stack, player, Items.GLASS_BOTTLE.getDefaultStack()));
+        changed();
         return ActionResult.SUCCESS;
     }
 
     public ActionResult decrementVat(ItemStack stack, PlayerEntity player, Hand hand) { // when a glass bottle is used
         if (world == null) return ActionResult.PASS;
-        if (fluid != Fluids.WATER && !(fluid instanceof LiquidPotion)) return ActionResult.PASS;
+        if (!(fluid instanceof VatLiquid vatLiquid)) return ActionResult.PASS;
         if (volume < 333.33f) return ActionResult.PASS;
         volume-=333.33f;
         world.playSoundAtBlockCenterClient(pos,SoundEvents.ITEM_BOTTLE_FILL,SoundCategory.BLOCKS,1f,1f,true);
@@ -172,11 +173,12 @@ public class VatBlockEntity extends OfferingBlockEntity {
         if (player != null)
             player.setStackInHand(
                 hand, ItemUsage.exchangeStack(stack, player,
-                    PotionContentsComponent.createStack(Items.POTION, Optional.ofNullable(LiquidPotion.ofFluid(fluid)).orElse(Potions.WATER))
+                    vatLiquid.getPotionStack()
                 )
             );
         if (volume <= 0.1)
             emptyVat();
+        changed();
         return ActionResult.SUCCESS;
     }
 
@@ -222,6 +224,7 @@ public class VatBlockEntity extends OfferingBlockEntity {
             0.8f
         );
         color = calculateColor();
+        changed();
     }
 
     public void checkValidRecipe() {
@@ -292,7 +295,7 @@ public class VatBlockEntity extends OfferingBlockEntity {
                 );
             }
 
-            if (Math.round(world.getTime() % (5L * vat.boilingFactor)) == 0 && LiquidPotion.ofFluid(vat.fluid) != null) {
+            if (world.getTime() % Math.max(1,Math.round(5L * vat.boilingFactor)) == 0 && LiquidPotion.ofFluid(vat.fluid) != null) {
                 world.addParticleClient(
                     ParticleTypes.BUBBLE_POP,
                     pos.getX() + 0.5 + random.nextDouble() / 3.0 * (random.nextBoolean() ? 1 : -1),
@@ -306,8 +309,8 @@ public class VatBlockEntity extends OfferingBlockEntity {
                     pos,
                     SoundEvents.UI_HUD_BUBBLE_POP,
                     SoundCategory.BLOCKS,
-                    Math.min(1f,0.3f/vat.boilingFactor),
-                    Math.max(0.5f,MathHelper.sqrt(vat.boilingFactor)),
+                    Math.min(1f,.3f/vat.boilingFactor),
+                    Math.max(.5f,MathHelper.sqrt(vat.boilingFactor)),
                     true
                 );
             }
@@ -351,15 +354,22 @@ public class VatBlockEntity extends OfferingBlockEntity {
                     entry.value().consume(vat.offerings);
                     InteractionEffects.magic(world, Vec3d.ofCenter(pos).add(0, .5, 0), true);
                     vat.emptyVat();
-                    ItemEntity result =
-                        new ItemEntity(
-                            world,
-                            pos.getX() + .5,
-                            pos.getY() + .65,
-                            pos.getZ() + .5,
-                            entry.value().result());
-                    result.setVelocity(0, .16, 0);
-                    world.spawnEntity(result);
+                    var result = entry.value().result();
+                    if (result.left().isPresent()){
+                        ItemEntity itemEntity =
+                            new ItemEntity(
+                                world,
+                                pos.getX() + .5,
+                                pos.getY() + .65,
+                                pos.getZ() + .5,
+                                result.left().get());
+                        itemEntity.setVelocity(0, .16, 0);
+                        world.spawnEntity(itemEntity);
+                    }
+                    if (result.right().isPresent()){
+                        vat.volume = 1000;
+                        vat.fluid = result.right().get();
+                    }
                     for (ItemStack byproduct : entry.value().byproducts())
                         world.spawnEntity(
                             new ItemEntity(

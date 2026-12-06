@@ -1,12 +1,12 @@
 package net.dark.spiritum.mixin;
 
-import net.dark.spiritum.magic.Dominion;
+import net.dark.spiritum.magic.ritual.statics.Dominion;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.Inventory;
-
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.injection.*;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** Also revokes menus that were opened before the protection started. */

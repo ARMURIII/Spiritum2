@@ -1,0 +1,32 @@
+{
+  "parent": "spiritum:spiritum/obtain_hexed_candle",
+  "criteria": {
+    "spirit_fragment": {
+      "conditions": {
+        "items": [
+          {
+            "items": "spiritum:spirit_fragment"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.spiritum.spirit_fragment.description"
+    },
+    "icon": {
+      "count": 1,
+      "id": "spiritum:spirit_fragment"
+    },
+    "title": {
+      "translate": "advancements.spiritum.spirit_fragment.title"
+    }
+  },
+  "requirements": [
+    [
+      "spirit_fragment"
+    ]
+  ]
+}

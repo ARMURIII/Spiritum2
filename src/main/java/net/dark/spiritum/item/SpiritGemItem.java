@@ -1,9 +1,10 @@
 package net.dark.spiritum.item;
 
-import net.dark.spiritum.magic.InteractionEffects;
+import net.dark.spiritum.magic.visual.InteractionEffects;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
-import net.minecraft.util.*;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
 import net.minecraft.world.World;
 
 public class SpiritGemItem extends Item {

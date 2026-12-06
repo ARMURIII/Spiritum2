@@ -1,14 +1,15 @@
 package net.dark.spiritum.mixin;
 
-import net.dark.spiritum.magic.*;
+import net.dark.spiritum.magic.ring.RingBearer;
+import net.dark.spiritum.magic.ring.RingMagic;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.storage.*;
-import net.minecraft.world.rule.GameRules;
-
-import org.spongepowered.asm.mixin.*;
-import org.spongepowered.asm.mixin.injection.*;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(PlayerEntity.class)
@@ -34,12 +35,4 @@ public abstract class PlayerRingMixin implements RingBearer {
                 view.read("SpiritumRing", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
         spiritum$ring = RingMagic.isRing(saved) ? saved.copyWithCount(1) : ItemStack.EMPTY;
     }
-
-    /*@Inject(method = "dropInventory", at = @At("TAIL"))
-    private void spiritum$drop(ServerWorld world, CallbackInfo ci) {
-        if (!world.getGameRules().getValue(GameRules.KEEP_INVENTORY)) {
-            ((PlayerEntity) (Object) this).dropItem(spiritum$getRing(), true, false);
-            spiritum$ring = ItemStack.EMPTY;
-        }
-    }*/
 }

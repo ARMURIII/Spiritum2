@@ -2,8 +2,13 @@ package net.dark.spiritum.registry;
 
 import net.dark.spiritum.entity.*;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
-import net.minecraft.entity.*;
-import net.minecraft.registry.*;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.SpawnGroup;
+import net.minecraft.registry.Registries;
+import net.minecraft.registry.Registry;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryKeys;
 
 public final class SpiritumEntities {
     public static final EntityType<SingingRodEntity> SINGING_ROD =
@@ -58,9 +63,9 @@ public final class SpiritumEntities {
 
     public static void initialize() {
         FabricDefaultAttributeRegistry.register(SINGING_ROD, SingingRodEntity.attributes());
-         FabricDefaultAttributeRegistry.register(SENTINEL, SentinelEntity.attributes());
-        FabricDefaultAttributeRegistry.register(LEECH, OwnedDemonEntity.attributes(10, 2));
-        FabricDefaultAttributeRegistry.register(IMP, OwnedDemonEntity.attributes(10, 4));
+        FabricDefaultAttributeRegistry.register(SENTINEL, SentinelEntity.attributes());
+        FabricDefaultAttributeRegistry.register(LEECH, OwnedDemonEntity.attributes(10, 4));
+        FabricDefaultAttributeRegistry.register(IMP, OwnedDemonEntity.attributes(10, 2));
         FabricDefaultAttributeRegistry.register(LEMURE, OwnedDemonEntity.attributes(15, 0));
     }
 

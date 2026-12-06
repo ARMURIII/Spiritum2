@@ -1,0 +1,12 @@
+{
+  "type": "spiritum:alchemy",
+  "ingredients": [
+    {
+      "item": "spiritum:argent_ingot",
+      "count": 1
+    }
+  ],
+  "duration": 40,
+  "fluid": "minecraft:strong_healing",
+  "result": "spiritum:balm"
+}

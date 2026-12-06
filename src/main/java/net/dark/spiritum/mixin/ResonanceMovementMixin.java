@@ -1,6 +1,6 @@
 package net.dark.spiritum.mixin;
 
-import net.dark.spiritum.magic.Resonance;
+import net.dark.spiritum.magic.resonance.Resonance;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.math.Vec3d;
 

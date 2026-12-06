@@ -1,0 +1,35 @@
+{
+  "parent": "spiritum:spiritum/root",
+  "criteria": {
+    "argent_ingot": {
+      "conditions": {
+        "items": [
+          {
+            "items": "spiritum:argent_ingot"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.spiritum.obtain_argent.description"
+    },
+    "icon": {
+      "count": 1,
+      "id": "spiritum:argent_ingot"
+    },
+    "title": {
+      "translate": "advancements.spiritum.obtain_argent.title"
+    }
+  },
+  "requirements": [
+    [
+      "argent_ingot"
+    ]
+  ],
+  "rewards": {
+    "experience": 20
+  }
+}

@@ -2,25 +2,37 @@ package net.dark.spiritum.entity;
 
 import net.dark.spiritum.entity.poppet.PoppetModelDefinition;
 import net.dark.spiritum.entity.poppet.RigidBodyPiece;
-import net.dark.spiritum.item.*;
-import net.dark.spiritum.magic.RingMagic;
-import net.minecraft.entity.*;
+import net.dark.spiritum.item.ArgentNeedleItem;
+import net.dark.spiritum.item.SpiritBinding;
+import net.dark.spiritum.magic.ring.RingMagic;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.data.*;
+import net.minecraft.entity.data.DataTracker;
+import net.minecraft.entity.data.TrackedData;
+import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.storage.*;
-import net.minecraft.util.*;
-import net.minecraft.util.math.*;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
+import net.minecraft.util.Uuids;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
-
 import org.joml.Quaternionf;
 import org.joml.Quaternionfc;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.UUID;
 
 /** A thrown poppet, with limb poses synced from the server. */
 public class PoppetEntity extends Entity {

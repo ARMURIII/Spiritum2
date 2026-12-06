@@ -3,37 +3,49 @@ package net.dark.spiritum.registry;
 import net.dark.spiritum.Spiritum;
 import net.dark.spiritum.block.AlchemyVatBlock;
 import net.dark.spiritum.block.HexedCandleBlock;
+import net.dark.spiritum.block.HexingTableBlock;
 import net.dark.spiritum.block.PedestalBlock;
 import net.dark.spiritum.block.entity.CandleBlockEntity;
+import net.dark.spiritum.block.entity.HexingTableBlockEntity;
 import net.dark.spiritum.block.entity.PedestalBlockEntity;
 import net.dark.spiritum.block.entity.VatBlockEntity;
 import net.dark.spiritum.item.*;
+import net.dark.spiritum.magic.ritual.rites.Ritual;
 import net.dark.spiritum.recipe.NeedleCoatingRecipe;
+import net.fabricmc.fabric.api.item.v1.ComponentTooltipAppenderRegistry;
 import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.block.*;
 import net.minecraft.block.entity.BlockEntityType;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.component.ComponentType;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.AttributeModifierSlot;
 import net.minecraft.component.type.AttributeModifiersComponent;
+import net.minecraft.component.type.ItemEnchantmentsComponent;
 import net.minecraft.component.type.PotionContentsComponent;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.Item;
+import net.minecraft.item.Items;
 import net.minecraft.item.SmithingTemplateItem;
 import net.minecraft.potion.Potion;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
+import net.minecraft.sound.SoundEvent;
+import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.Uuids;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Function;
 
 @SuppressWarnings("unused")
@@ -130,6 +142,10 @@ public final class SpiritumContent {
             block(
                     "ritual_pedestal",
                     new PedestalBlock(settings("ritual_pedestal", Blocks.STONE).strength(2.5f)));
+    public static final HexingTableBlock HEXING_TABLE =
+            block(
+                    "hexing_table",
+                    new HexingTableBlock(settings("hexing_table", Blocks.STONE).strength(2.5f)));
     public static final AlchemyVatBlock ALCHEMY_VAT =
             block(
                     "alchemy_vat",
@@ -144,6 +160,7 @@ public final class SpiritumContent {
     public static final Item LIVING_FLESH = item("living_flesh");
     public static final Item HEX_ASH = item("hex_ash");
     public static final Item CALX_OF_HADES = item("calx_of_hades");
+    public static final Item BALM_BOTTLE = custom("balm_bottle", BalmBottleItem::new, new Item.Settings());
     public static final Item VOODOO_POPPET =
             custom("voodoo_poppet", PoppetItem::new, new Item.Settings().maxDamage(6));
     public static final Item SENTINEL =
@@ -205,7 +222,7 @@ public final class SpiritumContent {
                                     java.util.List.of(),
                                     settings),
                     new Item.Settings().rarity(net.minecraft.util.Rarity.RARE));
-    public static final Item RETROSONUS =
+    public static final Item RETROSONUS = FabricLoader.getInstance().isModLoaded("trickroom") ? Items.AIR :
             custom(
                     "retrosonus",
                     RetrosonusItem::new,
@@ -242,12 +259,33 @@ public final class SpiritumContent {
     public static final Item BOTTLE_OF_HADES =
             custom("bottle_of_hades", BottleOfHadesItem::new, new Item.Settings().maxCount(1));
 
+    public static final Item RITUAL_SCROLL =
+            custom("ritual_scroll", RitualScrollItem::new, new Item.Settings().maxCount(16));
+
     public static final Item SUMMONERS_RING =
             custom("summoners_ring", RingItem::new, new Item.Settings().maxCount(1));
     public static final Item SOULBIND_RING =
             custom("soulbind_ring", SoulbindRingItem::new, new Item.Settings().maxCount(1));
     public static final Item WARDING_RING =
             custom("warding_ring", RingItem::new, new Item.Settings().maxCount(1));
+
+    public static final ComponentType<Identifier> STORED_RITUAL = Registry.register(
+        Registries.DATA_COMPONENT_TYPE,
+        Spiritum.id("stored_ritual"),
+        ComponentType.<Identifier>builder().codec(Identifier.CODEC).packetCodec(Identifier.PACKET_CODEC).build()
+    );
+
+    public static final ComponentType<List<UUID>> BOUNDED_PLAYERS = Registry.register(
+        Registries.DATA_COMPONENT_TYPE,
+        Spiritum.id("bounded_players"),
+        ComponentType.<List<UUID>>builder().codec(Uuids.INT_STREAM_CODEC.listOf().orElse(List.of())).build()
+    );
+
+    public static final ComponentType<ItemEnchantmentsComponent> HEXED_ENCHANTMENTS = Registry.register(
+        Registries.DATA_COMPONENT_TYPE,
+        Spiritum.id("hexed_enchantments"),
+        ComponentType.<ItemEnchantmentsComponent>builder().codec(ItemEnchantmentsComponent.CODEC).packetCodec(ItemEnchantmentsComponent.PACKET_CODEC).cache().build()
+    );
 
     private static Item hexblade() {
         var key = RegistryKey.of(RegistryKeys.ITEM, id("hexblade"));
@@ -258,7 +296,17 @@ public final class SpiritumContent {
                         new GemSocketItem(
                                 new Item.Settings()
                                         .registryKey(key)
-                                        .sword(SpiritumToolMaterials.HEXBLADE, 3.0f, -2.4f)));
+                                        .sword(SpiritumToolMaterials.HEXBLADE, 3.0f, -2.4f)){
+                            @Override
+                            protected SoundEvent placeSound() {
+                                return SoundEvents.BLOCK_IRON_PLACE;
+                            }
+
+                            @Override
+                            protected SoundEvent removeSound() {
+                                return SoundEvents.BLOCK_IRON_BREAK;
+                            }
+                        });
         ITEMS.add(item);
         return item;
     }
@@ -275,6 +323,12 @@ public final class SpiritumContent {
                     id("ritual_pedestal"),
                     FabricBlockEntityTypeBuilder.create(PedestalBlockEntity::new, RITUAL_PEDESTAL)
                             .build());
+    public static final BlockEntityType<HexingTableBlockEntity> HEXING_ENTITY =
+            Registry.register(
+                    Registries.BLOCK_ENTITY_TYPE,
+                    id("hexing_table"),
+                    FabricBlockEntityTypeBuilder.create(HexingTableBlockEntity::new, HEXING_TABLE)
+                            .build());
     public static final BlockEntityType<VatBlockEntity> VAT_ENTITY =
             Registry.register(
                     Registries.BLOCK_ENTITY_TYPE,
@@ -283,6 +337,8 @@ public final class SpiritumContent {
 
     public static void initialize() {
         NeedleCoatingRecipe.initialize();
+
+        ComponentTooltipAppenderRegistry.addLast(HEXED_ENCHANTMENTS);
 
         Registry.register(
             Registries.ITEM_GROUP,
@@ -326,6 +382,18 @@ public final class SpiritumContent {
                         entries.add(EXALTED_INGOT);
                         entries.add(RETROSONUS_UPGRADE_TEMPLATE);
                         entries.add(RETROSONUS);
+                    }
+                    //entries.add(HEXING_TABLE);
+                    entries.add(RITUAL_SCROLL);
+                    for (Ritual ritual : SpiritumRegistries.RITUAL) {
+                        if (!RitualScrollItem.validRitual(ritual)) continue;
+
+                        var scroll = RITUAL_SCROLL.getDefaultStack();
+                        scroll.set(STORED_RITUAL,ritual.id());
+                        scroll.set(DataComponentTypes.MAX_STACK_SIZE,1);
+                        if (MinecraftClient.getInstance() != null && MinecraftClient.getInstance().player != null)
+                            scroll.set(BOUNDED_PLAYERS,List.of(MinecraftClient.getInstance().player.getUuid()));
+                        entries.add(scroll);
                     }
                 }
             ).build()

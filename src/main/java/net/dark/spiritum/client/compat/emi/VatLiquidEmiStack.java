@@ -1,8 +1,8 @@
 package net.dark.spiritum.client.compat.emi;
 
 import dev.emi.emi.api.stack.FluidEmiStack;
+import net.dark.spiritum.magic.alchemy.VatLiquid;
 import net.dark.spiritum.registry.SpiritumRegistries;
-import net.dark.spiritum.vat.VatLiquid;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariantAttributes;
 import net.minecraft.component.ComponentChanges;

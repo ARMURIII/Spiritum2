@@ -1,0 +1,15 @@
+{
+  "model": {
+    "type": "minecraft:condition",
+    "property": "minecraft:has_component",
+    "component": "spiritum:stored_ritual",
+    "on_true": {
+      "type": "minecraft:model",
+      "model": "spiritum:item/bounded_ritual_scroll"
+    },
+    "on_false": {
+      "type": "minecraft:model",
+      "model": "spiritum:item/ritual_scroll"
+    }
+  }
+}

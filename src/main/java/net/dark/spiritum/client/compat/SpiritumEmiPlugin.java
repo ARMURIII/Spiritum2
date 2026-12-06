@@ -11,23 +11,22 @@ import dev.emi.emi.api.recipe.EmiRecipe;
 import dev.emi.emi.api.recipe.EmiRecipeCategory;
 import dev.emi.emi.api.render.EmiRenderable;
 import dev.emi.emi.api.render.EmiTexture;
-import dev.emi.emi.api.stack.Comparison;
-import dev.emi.emi.api.stack.EmiIngredient;
-import dev.emi.emi.api.stack.EmiRegistryAdapter;
-import dev.emi.emi.api.stack.EmiStack;
+import dev.emi.emi.api.stack.*;
 import dev.emi.emi.api.widget.Bounds;
 import dev.emi.emi.api.widget.Widget;
 import dev.emi.emi.api.widget.WidgetHolder;
 import dev.emi.emi.config.FluidUnit;
+import dev.emi.emi.recipe.EmiTagRecipe;
 import dev.emi.emi.runtime.EmiDrawContext;
+import dev.emi.emi.runtime.EmiTagKey;
 import net.dark.spiritum.Spiritum;
+import net.dark.spiritum.block.entity.CandleBlockEntity;
 import net.dark.spiritum.client.compat.emi.VatLiquidEmiStack;
-import net.dark.spiritum.magic.MagicRecipes;
-import net.dark.spiritum.magic.OfferingRecipe;
-import net.dark.spiritum.recipe.AlchemyRecipe;
+import net.dark.spiritum.magic.alchemy.AlchemyRecipe;
+import net.dark.spiritum.magic.alchemy.VatLiquid;
+import net.dark.spiritum.magic.ritual.rites.Ritual;
 import net.dark.spiritum.registry.SpiritumContent;
 import net.dark.spiritum.registry.SpiritumRegistries;
-import net.dark.spiritum.vat.VatLiquid;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.render.state.ItemGuiElementRenderState;
@@ -35,9 +34,11 @@ import net.minecraft.client.gui.tooltip.TooltipComponent;
 import net.minecraft.client.render.item.KeyedItemRenderState;
 import net.minecraft.component.ComponentChanges;
 import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.NbtComponent;
 import net.minecraft.fluid.Fluid;
 import net.minecraft.fluid.Fluids;
 import net.minecraft.item.ItemDisplayContext;
+import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.recipe.Ingredient;
 import net.minecraft.recipe.RecipeEntry;
@@ -51,8 +52,7 @@ import net.minecraft.util.crash.CrashReportSection;
 import net.minecraft.util.dynamic.Range;
 import org.joml.Matrix3x2f;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
 public class SpiritumEmiPlugin implements EmiPlugin {
 
@@ -88,8 +88,8 @@ public class SpiritumEmiPlugin implements EmiPlugin {
         registry.addWorkstation(RITUAL, EmiStack.of(SpiritumContent.HEXED_CANDLE));
         registry.addWorkstation(ALCHEMY, EmiStack.of(SpiritumContent.ALCHEMY_VAT));
 
-        for (OfferingRecipe ritual : MagicRecipes.RITUALS)
-            registry.addRecipe(new OfferingEmiRecipe(ritual));
+        for (Ritual ritual : SpiritumRegistries.RITUAL)
+            registry.addRecipe(new RitualEmiRecipe(ritual));
 
         for (RecipeEntry<AlchemyRecipe> recipe : MinecraftClient.getInstance().world.getRecipeManager().getSynchronizedRecipes().getAllOfType(AlchemyRecipe.TYPE))
             registry.addRecipe(new AlchemyEmiRecipe(recipe));
@@ -108,6 +108,17 @@ public class SpiritumEmiPlugin implements EmiPlugin {
                 synthetic("crafting/needle_coating", EmiUtil.subId(EmiPort.getPotionRegistry().getId(entry))),
                 true));
         });
+
+        for (EmiTagKey<Fluid> key : EmiTagKey.fromRegistry(Registries.FLUID).toList()) {
+            if (new TagEmiIngredient(key.raw(), 1).getEmiStacks().size() > 0)
+                registry.addRecipe(new EmiTagRecipe(key.raw()));
+        }
+
+        registry.removeRecipes(Spiritum.id("/none"));
+
+        registry.removeRecipes(recipe -> recipe.getOutputs().stream().anyMatch(s-> s.getItemStack().isOf(SpiritumContent.RETROSONUS)));
+        registry.removeRecipes(recipe -> recipe.getOutputs().stream().anyMatch(s-> s.getItemStack().isOf(SpiritumContent.EXALTED_INGOT)));
+        registry.removeRecipes(recipe -> recipe.getOutputs().stream().anyMatch(s-> s.getItemStack().isOf(SpiritumContent.RETROSONUS_UPGRADE_TEMPLATE)));
     }
 
     private static Identifier synthetic(String type, String name) {
@@ -140,27 +151,53 @@ public class SpiritumEmiPlugin implements EmiPlugin {
         };
     }
 
-    public static class OfferingEmiRecipe implements EmiRecipe {
+    public static class RitualEmiRecipe implements EmiRecipe {
         private final Identifier id;
         private final List<Text> notes;
         private final List<EmiIngredient> input;
         private final List<EmiStack> output;
-        private final List<EmiStack> candles;
-        private final Range<Integer> ownerRange;
+        private final Map<Integer, Range<Integer>> candles;
 
         protected final int unique = EmiUtil.RANDOM.nextInt();
 
-        public OfferingEmiRecipe(OfferingRecipe recipe) {
+        public RitualEmiRecipe(Ritual recipe) {
             this.id = Identifier.of(recipe.id().getNamespace(),"/"+recipe.id().getPath());
-            this.notes = new OfferingRecipeView(recipe).notes();
-            this.input = recipe.ingredients().entrySet().stream()
-                .map(entry -> EmiIngredient.of(Ingredient.ofItem(entry.getKey()),entry.getValue()))
-                .toList();
+            this.notes = notes(recipe);
+            this.input = recipe.offerings().entrySet().stream()
+                .map(entry ->
+                    EmiIngredient.of(Collections.singletonList(EmiStack.of(entry.getKey().getMatchingItems().findAny()
+                        .map(e -> e.value().getDefaultStack()).orElse(ItemStack.EMPTY), entry.getValue()).setRemainder(
+                        EmiStack.of(Ritual.getRemainder(entry.getKey().getMatchingItems().findAny()
+                            .map(e->e.value().getDefaultStack()).orElse(ItemStack.EMPTY))))
+                    ))).toList();
 
             this.output = List.of(EmiStack.of(recipe.result()));
 
-            this.candles = new OfferingRecipeView(recipe).spirits().stream().map(EmiStack::of).toList();
-            this.ownerRange = recipe.ownerCandles();
+            this.candles = recipe.candles();
+        }
+
+        public static List<Text> notes(Ritual rite) {
+            List<Text> notes = new ArrayList<>();
+            var ordinary = rite.candles().getOrDefault(4,new Range<>(0));
+            var ownerCandles = rite.candles().getOrDefault(5,new Range<>(0));
+            if (ownerCandles.minInclusive() == ownerCandles.maxInclusive()
+                && ownerCandles.minInclusive() != 0
+            )
+                notes.add(Text.translatable("viewer.spiritum.bound_candles", ordinary.minInclusive(),ownerCandles.minInclusive()));
+            else if (ownerCandles.maxInclusive()>0)
+                notes.add(Text.translatable("viewer.spiritum.optional_candles", ordinary.minInclusive(),ownerCandles.minInclusive(),ownerCandles.maxInclusive()));
+            else notes.add(Text.translatable("viewer.spiritum.candles", ordinary.minInclusive()));
+            notes.add(
+                Text.translatable(
+                    rite.persistent()
+                        ? "viewer.spiritum.persistent"
+                        : "viewer.spiritum.instant"));
+            notes.add(Text.translatable("viewer.spiritum.effect." + rite.id().getPath()));
+            if (rite.id().getPath().endsWith("_binding"))
+                notes.add(Text.translatable("viewer.spiritum.binding_return"));
+            else if (rite.id().getPath().equals("withering"))
+                notes.add(Text.translatable("viewer.spiritum.bound_protection"));
+            return notes;
         }
 
         @Override
@@ -176,7 +213,9 @@ public class SpiritumEmiPlugin implements EmiPlugin {
         @Override
         public List<EmiIngredient> getInputs() {
             var inputs = new ArrayList<>(input);
-            inputs.addAll(candles.stream().map(s -> EmiIngredient.of(Ingredient.ofItem(s.getItemStack().getItem()))).toList());
+            inputs.addAll(candles.entrySet().stream().map(s ->
+                EmiIngredient.of(Ingredient.ofItem(CandleBlockEntity.getFlameItem(s.getKey())))).toList()
+            );
             return inputs;
         }
 
@@ -206,23 +245,36 @@ public class SpiritumEmiPlugin implements EmiPlugin {
 
             var length = 190-24;
 
-            if (candles.size() == 1) {
-                widgets.addSlot(candles.getFirst(), 4, 46).catalyst(id.getPath().endsWith("_binding")).drawBack(false);
-                widgets.add(new CandleWidget(1, 54));
-            } else
-                for (int i = 0; i < candles.size(); i++) {
-                    int x = 4 + Math.round(i * length / (7f));
-                    widgets.add(new CandleWidget(x-3, 54));
-                    if (candles.get(i).getItemStack().isOf(SpiritumContent.SPIRIT_GEM) && ownerRange.minInclusive() != ownerRange.maxInclusive()) {
-                        int finalI = i;
-                        widgets.addGeneratedSlot((r)->
-                            r.nextInt(ownerRange.minInclusive(),ownerRange.maxInclusive()+1) > finalI-(candles.size()-ownerRange.maxInclusive()) ?
-                                candles.get(finalI) :
-                                EmiStack.EMPTY
-                        ,unique, x, 46).drawBack(false);
-                    } else
-                        widgets.addSlot(candles.get(i), x, 46).catalyst(id.getPath().endsWith("_binding")).drawBack(false);
+            int i = 0;
+            for (var entry : candles.entrySet()) {
+                var stack = CandleBlockEntity.getFlameItem(entry.getKey()).getDefaultStack();
+                if (stack.isOf(SpiritumContent.SPIRIT_GEM)) {
+                    NbtComponent.set(
+                        DataComponentTypes.CUSTOM_DATA,
+                        stack,
+                        nbt -> {
+                            nbt.putString("SpiritumPlayer", UUID.randomUUID().toString());
+                            nbt.putString("SpiritumPlayerName", "Desired Player");
+                        });
+                    stack.set(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true);
                 }
+
+                for (int j = 0; j < entry.getValue().maxInclusive(); j++) {
+                    int finalJ = j;
+                    int x = 4 + Math.round(i * length / (7f));
+                    widgets.add(new CandleWidget(x - 3, 54));
+                    if (entry.getValue().minInclusive() != entry.getValue().maxInclusive())
+                        widgets.addGeneratedSlot((r) ->
+                                r.nextInt(entry.getValue().minInclusive(), entry.getValue().maxInclusive() + 1) > finalJ ?
+                                    EmiStack.of(stack) :
+                                    EmiStack.EMPTY
+                            , unique, x, 46).drawBack(false);
+                    else
+                        widgets.addSlot(EmiStack.of(stack), x, 46).drawBack(false);
+                    i++;
+                }
+            }
+
 
             if (output.stream().noneMatch(EmiStack::isEmpty)) {
                 widgets.addTexture(EmiTexture.EMPTY_ARROW, Math.round(24*5), 24);
@@ -261,7 +313,7 @@ public class SpiritumEmiPlugin implements EmiPlugin {
 
                     try {
                         draw.state.addItem(new ItemGuiElementRenderState(stack.getItem().getName().toString(),
-                            new Matrix3x2f(draw.getMatrices()).scale(1.5f), keyedItemRenderState, Math.round(x / 1.5f), Math.round(y / 1.5f), draw.scissorStack.peekLast()));
+                            new Matrix3x2f(draw.getMatrices()).scale(1.5f), keyedItemRenderState, (int) Math.floor(x / 1.5f), Math.round(y / 1.5f), draw.scissorStack.peekLast()));
                     } catch (Throwable throwable) {
                         CrashReport crashReport = CrashReport.create(throwable, "Rendering item");
                         CrashReportSection crashReportSection = crashReport.addElement("Item being rendered");
@@ -300,7 +352,7 @@ public class SpiritumEmiPlugin implements EmiPlugin {
                 .map(entry -> EmiIngredient.of(Ingredient.ofItem(entry.getKey()),entry.getValue()))
                 .toList();
 
-            this.output = List.of(EmiStack.of(recipe.value().result()));
+            this.output = List.of((EmiStack) recipe.value().result().map(EmiStack::of, VatLiquidEmiStack::of));
 
             this.liquids = List.of(
                 recipe.value().fluid() instanceof VatLiquid vatLiquid ?

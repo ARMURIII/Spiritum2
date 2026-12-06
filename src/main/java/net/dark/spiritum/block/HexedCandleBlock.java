@@ -1,24 +1,31 @@
 package net.dark.spiritum.block;
 
 import com.mojang.serialization.MapCodec;
-
 import net.dark.spiritum.block.entity.CandleBlockEntity;
 import net.dark.spiritum.item.SpiritBinding;
 import net.dark.spiritum.registry.SpiritumContent;
-import net.minecraft.block.*;
-import net.minecraft.block.entity.*;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.BlockWithEntity;
+import net.minecraft.block.ShapeContext;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.block.entity.BlockEntityTicker;
+import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.*;
+import net.minecraft.item.ItemStack;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.IntProperty;
-import net.minecraft.util.*;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
 import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.world.*;
+import net.minecraft.world.BlockView;
+import net.minecraft.world.World;
 
 public class HexedCandleBlock extends BlockWithEntity {
     public static final MapCodec<HexedCandleBlock> CODEC = createCodec(HexedCandleBlock::new);
@@ -33,6 +40,23 @@ public class HexedCandleBlock extends BlockWithEntity {
     @Override
     protected MapCodec<? extends BlockWithEntity> getCodec() {
         return CODEC;
+    }
+
+    @Override
+    protected boolean hasComparatorOutput(BlockState state) {
+        return true;
+    }
+
+    @Override
+    protected int getComparatorOutput(BlockState state, World world, BlockPos pos, Direction direction) {
+        return state.get(FLAME);
+    }
+
+    public static int getFlame(World world, BlockPos pos) {
+        var i = world.getBlockState(pos).get(HexedCandleBlock.FLAME,0);
+        if (i == 5)
+            return world.getBlockEntity(pos) instanceof CandleBlockEntity candle && candle.getBoundPlayer() == null ? 4 : 5;
+        return i;
     }
 
     @Override
@@ -70,16 +94,7 @@ public class HexedCandleBlock extends BlockWithEntity {
             BlockHitResult hit) {
         if (stack.isEmpty()) return ActionResult.PASS_TO_DEFAULT_BLOCK_ACTION;
         if (state.get(FLAME) != 0) return ActionResult.PASS;
-        int flame =
-                stack.isOf(Items.BLAZE_POWDER)
-                        ? 1
-                        : stack.isOf(Items.SOUL_SOIL)
-                                ? 2
-                                : stack.isOf(Items.FLINT_AND_STEEL)
-                                        ? 3
-                                        : stack.isOf(SpiritumContent.SPIRIT_FRAGMENT)
-                                                ? 4
-                                                : stack.isOf(SpiritumContent.SPIRIT_GEM) ? 5 : 0;
+        int flame = CandleBlockEntity.getFlameIndex(stack);
         if (flame == 0) return ActionResult.PASS;
         if (!world.isClient() && world.getBlockEntity(pos) instanceof CandleBlockEntity candle) {
             candle.light(flame);

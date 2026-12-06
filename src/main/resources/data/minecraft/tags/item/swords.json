@@ -3,6 +3,9 @@
   "values": [
     "spiritum:hexblade",
     "spiritum:tuned_blade",
-    "spiritum:retrosonus"
+    {
+      "id": "spiritum:retrosonus",
+      "required": false
+    }
   ]
 }

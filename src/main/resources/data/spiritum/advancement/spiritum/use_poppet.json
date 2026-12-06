@@ -1,0 +1,30 @@
+{
+  "parent": "spiritum:spiritum/obtain_living_flesh",
+  "criteria": {
+    "use_poppet": {
+      "conditions": {},
+      "trigger": "spiritum:poppet"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.spiritum.using_poppet.description"
+    },
+    "frame": "goal",
+    "icon": {
+      "count": 1,
+      "id": "spiritum:voodoo_poppet"
+    },
+    "title": {
+      "translate": "advancements.spiritum.using_poppet.title"
+    }
+  },
+  "requirements": [
+    [
+      "use_poppet"
+    ]
+  ],
+  "rewards": {
+    "experience": 20
+  }
+}

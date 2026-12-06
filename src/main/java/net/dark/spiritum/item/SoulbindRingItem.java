@@ -1,6 +1,6 @@
 package net.dark.spiritum.item;
 
-import net.dark.spiritum.magic.RingBearer;
+import net.dark.spiritum.magic.ring.RingBearer;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ActionResult;

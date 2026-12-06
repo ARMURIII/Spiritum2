@@ -1,0 +1,37 @@
+{
+  "parent": "spiritum:spiritum/obtain_tuning_blade",
+  "criteria": {
+    "retrosonus": {
+      "conditions": {
+        "items": [
+          {
+            "items": "spiritum:retrosonus"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.spiritum.obtain_retrosonus.description"
+    },
+    "hidden": true,
+    "frame": "challenge",
+    "icon": {
+      "count": 1,
+      "id": "spiritum:retrosonus"
+    },
+    "title": {
+      "translate": "advancements.spiritum.obtain_retrosonus.title"
+    }
+  },
+  "requirements": [
+    [
+      "retrosonus"
+    ]
+  ],
+  "rewards": {
+    "experience": 100
+  }
+}

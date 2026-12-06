@@ -9,7 +9,7 @@ public final class AnimationAngles {
     }
 
     public static float vat(long ticks, float tickProgress,float factor) {
-        return (float) ((ticks % (360/factor) + (double) tickProgress) * factor);
+        return (float) ((ticks % Math.round(360/factor) + (double) tickProgress) * factor);
     }
 
     public static float sigil(long ticks) {

@@ -1,0 +1,35 @@
+{
+  "parent": "spiritum:spiritum/obtain_argent",
+  "criteria": {
+    "vat": {
+      "conditions": {
+        "items": [
+          {
+            "items": "spiritum:alchemy_vat"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.spiritum.obtain_vat.description"
+    },
+    "icon": {
+      "count": 1,
+      "id": "spiritum:alchemy_vat"
+    },
+    "title": {
+      "translate": "advancements.spiritum.obtain_vat.title"
+    }
+  },
+  "requirements": [
+    [
+      "vat"
+    ]
+  ],
+  "rewards": {
+    "experience": 50
+  }
+}

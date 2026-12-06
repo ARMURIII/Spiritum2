@@ -5,6 +5,9 @@
   "plugin": "net.dark.spiritum.mixin.plugin.SpiritumMixinPlugin",
   "mixins": [
     "CreativeRingPacketMixin",
+    "DispenserBlockMixin",
+    "DropperBlockMixin",
+    "EnchantmentHelperMixin",
     "FluidVariantAttributesMixin",
     "ItemGroupEntriesMixin",
     "ItemPickupOwnerAccessor",
@@ -18,15 +21,20 @@
     "SimpleRegistryMixin",
     "accessor.BucketItemAccessor",
     "accessor.EntityAccessor",
-    "emi$.EmiTagKeyMixin",
-    "emi$.EmiUtilMixin",
-    "emi$.FluidEmiStackMixin",
-    "emi$.FluidEmiStackSerializerMixin",
-    "emi$.JemiTextWidgetMixin"
+    "emi_.EmiTagKeyMixin",
+    "emi_.EmiUtilMixin",
+    "emi_.FluidEmiStackMixin",
+    "emi_.FluidEmiStackSerializerMixin",
+    "emi_.JemiPluginMixin",
+    "emi_.JemiTextWidgetMixin"
   ],
   "client": [
+    "BasicItemModelMixin",
     "CreativeRingScreenMixin",
+    "FluidVariantRenderingMixin",
+    "HeldItemRendererMixin",
     "InventoryRingScreenMixin",
+    "MouseMixin",
     "TunedBladeArmMixin",
     "TunedBladeCameraMixin"
   ],

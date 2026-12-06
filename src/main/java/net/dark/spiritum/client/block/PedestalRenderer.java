@@ -2,27 +2,30 @@ package net.dark.spiritum.client.block;
 
 import net.dark.spiritum.block.entity.PedestalBlockEntity;
 import net.dark.spiritum.client.AnimationAngles;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.item.ItemModelManager;
-import net.minecraft.client.render.*;
-import net.minecraft.client.render.block.entity.*;
+import net.minecraft.client.render.OverlayTexture;
+import net.minecraft.client.render.block.entity.BlockEntityRenderer;
+import net.minecraft.client.render.block.entity.BlockEntityRendererFactory;
 import net.minecraft.client.render.block.entity.state.BlockEntityRenderState;
-import net.minecraft.client.render.command.*;
+import net.minecraft.client.render.command.ModelCommandRenderer;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.item.ItemRenderState;
 import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.*;
-import net.minecraft.world.BlockRenderView;
+import net.minecraft.util.math.RotationAxis;
+import net.minecraft.util.math.Vec3d;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
 
 public class PedestalRenderer
         implements BlockEntityRenderer<PedestalBlockEntity, PedestalRenderer.State> {
     public static class State extends BlockEntityRenderState {
         final List<ItemRenderState> items = new ArrayList<>();
         float rotation;
-        BlockRenderView blockRenderView;
     }
 
     private final ItemModelManager models;
@@ -45,11 +48,7 @@ public class PedestalRenderer
             ModelCommandRenderer.CrumblingOverlayCommand overlay) {
         BlockEntityRenderer.super.updateRenderState(
                 pedestal, state, tickProgress, cameraPos, overlay);
-        state.blockRenderView = pedestal.getWorld();
-        state.rotation =
-                pedestal.getWorld() == null
-                        ? 0
-                        : AnimationAngles.pedestal(pedestal.getWorld().getTime(), tickProgress);
+        state.rotation = AnimationAngles.pedestal(MinecraftClient.getInstance().inGameHud.getTicks(), tickProgress);
         state.items.clear();
         // Keep every stack in storage; display up to 16 representatives to bound rendering costs.
         forItem: for (int i = 0; i < pedestal.getOfferings().size(); i++) {

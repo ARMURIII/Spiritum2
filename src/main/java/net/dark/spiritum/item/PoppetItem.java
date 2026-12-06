@@ -1,6 +1,7 @@
 package net.dark.spiritum.item;
 
-import net.dark.spiritum.magic.RingMagic;
+import net.dark.spiritum.advancement.SpiritumCriteria;
+import net.dark.spiritum.magic.ring.RingMagic;
 import net.dark.spiritum.registry.SpiritumEntities;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.SpawnReason;
@@ -8,6 +9,7 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.consume.UseAction;
 import net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.ActionResult;
@@ -73,6 +75,8 @@ public class PoppetItem extends GemSocketItem {
         }
         user.getItemCooldownManager().set(stack, 10);
         stack.decrement(1);
+        if (user instanceof ServerPlayerEntity serverPlayer)
+            SpiritumCriteria.POPPET.trigger(serverPlayer);
         return true;
     }
 

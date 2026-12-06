@@ -2,9 +2,12 @@ package net.dark.spiritum.registry;
 
 import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
 import net.minecraft.particle.SimpleParticleType;
-import net.minecraft.registry.*;
+import net.minecraft.registry.Registries;
+import net.minecraft.registry.Registry;
 
-import java.util.*;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 public final class SpiritumParticles {
     public static final SimpleParticleType HEXFLAME = register("hexflame_particle");
@@ -33,18 +36,21 @@ public final class SpiritumParticles {
     }
 
     public static SimpleParticleType sigil(String ritual) {
-        String family =
-                switch (ritual) {
-                    case "rain", "clear_skies", "thunder" -> "weather";
-                    case "daytime", "nighttime" -> "time";
-                    case "zombie_summoning", "skeleton_summoning" -> "summoning";
-                    case "leech_binding",
-                            "imp_binding",
-                            "lemure_binding",
-                            "argentic_transmutation" -> "binding";
-                    default -> ritual;
-                };
+        String family = family(ritual);
         return SIGILS.get(family);
+    }
+
+    public static String family(String ritual) {
+        return switch (ritual) {
+            case "rain", "clear_skies", "thunder" -> "weather";
+            case "daytime", "nighttime" -> "time";
+            case "zombie_summoning", "skeleton_summoning" -> "summoning";
+            case "leech_binding",
+                 "imp_binding",
+                 "lemure_binding",
+                 "argentic_transmutation" -> "binding";
+            default -> ritual;
+        };
     }
 
     public static void initialize() {}

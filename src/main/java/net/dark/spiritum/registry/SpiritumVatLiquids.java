@@ -1,13 +1,14 @@
 package net.dark.spiritum.registry;
 
 import net.dark.spiritum.Spiritum;
-import net.dark.spiritum.vat.LiquidPotion;
-import net.dark.spiritum.vat.VatLiquid;
+import net.dark.spiritum.magic.alchemy.LiquidPotion;
+import net.dark.spiritum.magic.alchemy.VatLiquid;
 import net.fabricmc.fabric.api.event.registry.RegistryEntryAddedCallback;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityCollisionHandler;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.fluid.Fluid;
+import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.Potions;
@@ -24,6 +25,13 @@ public class SpiritumVatLiquids {
             super.onEntityCollision(world, pos, entity, handler);
             if (entity instanceof LivingEntity living)
                 living.clearStatusEffects();
+        }
+    });
+
+    public static final Fluid BALM_LIQUID = Registry.register(SpiritumRegistries.VAT_LIQUID, Spiritum.id("balm"), new VatLiquid(Items.AIR){
+        @Override
+        public ItemStack getPotionStack() {
+            return SpiritumContent.BALM_BOTTLE.getDefaultStack();
         }
     });
 

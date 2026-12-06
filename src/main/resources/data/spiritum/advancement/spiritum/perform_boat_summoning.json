@@ -1,0 +1,34 @@
+{
+  "parent": "spiritum:spiritum/perform_with_scroll",
+  "criteria": {
+    "boat_summoning": {
+      "conditions": {
+        "rite": "spiritum:boat_summoning",
+        "scroll": true
+      },
+      "trigger": "spiritum:ritual"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.spiritum.perform_boat.description"
+    },
+    "hidden": true,
+    "frame": "challenge",
+    "icon": {
+      "count": 1,
+      "id": "minecraft:oak_boat"
+    },
+    "title": {
+      "translate": "advancements.spiritum.perform_boat.title"
+    }
+  },
+  "requirements": [
+    [
+      "boat_summoning"
+    ]
+  ],
+  "rewards": {
+    "experience": 100
+  }
+}

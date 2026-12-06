@@ -1,0 +1,44 @@
+{
+  "parent": "spiritum:spiritum/perform_ritual",
+  "criteria": {
+    "imp": {
+      "conditions": {
+        "rite": "spiritum:imp_binding"
+      },
+      "trigger": "spiritum:ritual"
+    },
+    "lemure": {
+      "conditions": {
+        "rite": "spiritum:lemure_binding"
+      },
+      "trigger": "spiritum:ritual"
+    },
+    "leech": {
+      "conditions": {
+        "rite": "spiritum:leech_binding"
+      },
+      "trigger": "spiritum:ritual"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.spiritum.perform_binding.description"
+    },
+    "frame": "goal",
+    "icon": {
+      "count": 1,
+      "id": "spiritum:calx_of_hades"
+    },
+    "title": {
+      "translate": "advancements.spiritum.perform_binding.title"
+    }
+  },
+  "requirements": [
+    [
+      "imp","lemure","leech"
+    ]
+  ],
+  "rewards": {
+    "experience": 25
+  }
+}

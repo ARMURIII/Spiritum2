@@ -1,13 +1,15 @@
 package net.dark.spiritum.client.model;
 
-import net.dark.spiritum.client.DemonRenderers.State;
+import net.dark.spiritum.client.entity.DemonRenderers.State;
 import net.minecraft.client.model.ModelPart;
 import net.minecraft.client.render.entity.animation.Animation;
-import net.minecraft.client.render.entity.model.*;
+import net.minecraft.client.render.entity.model.EntityModel;
+import net.minecraft.client.render.entity.model.ModelWithArms;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Arm;
 
-import java.util.*;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public final class DemonModel extends EntityModel<State> implements ModelWithArms<State> {
     private final String kind;

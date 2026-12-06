@@ -1,12 +1,14 @@
 package net.dark.spiritum.mixin;
 
-import net.dark.spiritum.magic.RingMagic;
+import net.dark.spiritum.magic.ring.RingMagic;
+import net.dark.spiritum.magic.ritual.statics.Vigilance;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.server.world.ServerWorld;
-
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.injection.*;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LivingEntity.class)
@@ -16,7 +18,7 @@ public abstract class RingDamageMixin {
         if (cir.getReturnValue() && amount > 0
                 && (Object) this instanceof net.minecraft.entity.player.PlayerEntity player
                 && source.getAttacker() instanceof LivingEntity attacker)
-            net.dark.spiritum.magic.Vigilance.attacked(player, attacker);
+            Vigilance.attacked(player, attacker);
     }
     @ModifyVariable(method = "damage", at = @At("HEAD"), argsOnly = true, ordinal = 0)
     private float spiritum$defense(

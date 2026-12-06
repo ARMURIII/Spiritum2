@@ -1,15 +1,19 @@
 package net.dark.spiritum.item;
 
-import net.dark.spiritum.magic.InteractionEffects;
-import net.dark.spiritum.magic.RingMagic;
+import net.dark.spiritum.advancement.SpiritumCriteria;
+import net.dark.spiritum.magic.ring.RingMagic;
+import net.dark.spiritum.magic.visual.InteractionEffects;
 import net.dark.spiritum.registry.SpiritumContent;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.PotionContentsComponent;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.*;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.*;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
 import net.minecraft.world.World;
 
 public class ArgentNeedleItem extends Item {
@@ -36,7 +40,7 @@ public class ArgentNeedleItem extends Item {
 
             return ActionResult.FAIL;
         }
-        ServerWorld targetWorld = (ServerWorld) target.getEntityWorld();
+        ServerWorld targetWorld = target.getEntityWorld();
         if (RingMagic.warded(target)) {
 
             return ActionResult.FAIL;
@@ -64,9 +68,12 @@ public class ArgentNeedleItem extends Item {
         }
         InteractionEffects.atHand(user, false);
         InteractionEffects.atHand(target, true);
-        poppet.damage(1, world, (net.minecraft.server.network.ServerPlayerEntity)user, item -> {});
+        poppet.damage(1, world, (ServerPlayerEntity)user, item -> {});
         user.getItemCooldownManager().set(needle, 20);
         needle.decrement(1);
+
+        if (user instanceof ServerPlayerEntity serverPlayer)
+            SpiritumCriteria.POPPET.trigger(serverPlayer);
 
         return ActionResult.SUCCESS;
     }

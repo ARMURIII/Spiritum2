@@ -1,12 +1,10 @@
 package net.dark.spiritum.mixin;
 
-import net.dark.spiritum.magic.RingBearer;
-import net.minecraft.item.ItemStack;
+import net.dark.spiritum.magic.ring.RingBearer;
 import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.world.rule.GameRules;
-
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.injection.*;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ServerPlayerEntity.class)

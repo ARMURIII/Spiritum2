@@ -20,6 +20,10 @@
   "item.spiritum.warding_ring": "Warding Ring",
   "item.spiritum.sentinel": "Sentinel",
   "item.spiritum.tuned_blade": "Tuning Blade",
+  "item.spiritum.ritual_scroll": "Ritual Scroll",
+  "item.spiritum.balm_bottle": "Bottle of Balm",
+
+  "enchantment.spiritum.fragility_curse": "Curse of Fragility",
 
   "itemGroup.spiritum": "Spiritum",
   "itemGroup.needles": "Spiritum Needles",
@@ -39,6 +43,7 @@
   "message.spiritum.calling_started": "A Rite of Calling is summoning you.",
   "message.spiritum.bound_gem_required": "This ring needs a player-bound Spirit Gem.",
   "message.spiritum.target_warded": "That player is protected by a Warding Ring.",
+  "message.spiritum.ritual_failed": "The Rite failed to trigger.",
 
   "block.spiritum.argent_block": "Block of Argent",
   "block.spiritum.hexstone": "Hexstone",
@@ -56,6 +61,7 @@
   "block.spiritum.hexed_candle": "Hexed Candle",
   "block.spiritum.ritual_pedestal": "Ritual Pedestal",
   "block.spiritum.alchemy_vat": "Alchemy Vat",
+  "block.spiritum.hexing_table": "Hexing Table",
 
   "ritual.spiritum.rain": "Rite of Rain",
   "ritual.spiritum.clear_skies": "Rite of Clear Skies",
@@ -78,6 +84,7 @@
   "ritual.spiritum.vigilance": "Rite of Vigilance",
 
   "vat_liquid.spiritum.milk": "Milk",
+  "vat_liquid.spiritum.balm": "Balm",
 
   "entity.spiritum.leech_demon": "Leech Demon",
   "entity.spiritum.imp_demon": "Imp Demon",
@@ -89,7 +96,7 @@
 
   "death.attack.spiritum.leech": "%1$s was consumed by a leech demon",
   "death.attack.spiritum.leech.player": "%1$s was consumed by %2$s's leech demon",
-  "death.attack.spiritum.imp": "%1$s was consumed by a imp demon",
+  "death.attack.spiritum.imp": "%1$s was consumed by an imp demon",
   "death.attack.spiritum.imp.player": "%1$s was consumed by %2$s's imp demon",
   "death.attack.spiritum.soulbind_transfer": "%1$s gave their life for a bound soul",
   "death.attack.spiritum.soulbind_transfer.player": "%1$s gave their life for a bound soul",
@@ -164,5 +171,57 @@
   "viewer.spiritum.instant": "Instant; flames are consumed in sequence.",
   "viewer.spiritum.persistent": "10-minute aura; keep its flames burning.",
   "viewer.spiritum.bound_protection": "Bound players are protected.",
-  "viewer.spiritum.binding_return": "Returns the original bound gem upon completion."
+  "viewer.spiritum.binding_return": "Returns the original bound gem upon completion.",
+  "tooltip.spiritum.scroll_contents": "Ritual: %s",
+
+  "advancements.spiritum.root.title": "Spiritum",
+  "advancements.spiritum.root.description": "The Art of Manipulation and Exploitation of Spirit.",
+
+  "advancements.spiritum.obtain_argent.title": "How Noble...",
+  "advancements.spiritum.obtain_argent.description": "Obtain an Argent Ingot.",
+
+  "advancements.spiritum.hexed_candle.title": "Be Our Guest!",
+  "advancements.spiritum.hexed_candle.description": "Obtain a Hexed Candle.",
+
+  "advancements.spiritum.spirit_fragment.title": "Ancient Sins",
+  "advancements.spiritum.spirit_fragment.description": "Obtain a Spirit Fragment.",
+
+  "advancements.spiritum.perform_ritual.title": "First Rites",
+  "advancements.spiritum.perform_ritual.description": "Perform a Ritual using a Ritual Pedestal.",
+
+  "advancements.spiritum.perform_with_scroll.title": "Scroll of Doom",
+  "advancements.spiritum.perform_with_scroll.description": "Perform a Ritual using a Ritual Scroll.",
+
+  "advancements.spiritum.perform_boat.title": "I CAST BOAT!",
+  "advancements.spiritum.perform_boat.description": "...a Boat was Conjured.",
+
+  "advancements.spiritum.perform_binding.title": "Friends On The Other Side",
+  "advancements.spiritum.perform_binding.description": "Perform a Binding Ritual tied to You.",
+
+  "advancements.spiritum.perform_all_bindings.title": "My Own Little Hell",
+  "advancements.spiritum.perform_all_bindings.description": "Perform all Binding Rituals.",
+
+  "advancements.spiritum.obtain_vat.title": "Thanks Paracelsus",
+  "advancements.spiritum.obtain_vat.description": "Make an Alchemy Vat.",
+
+  "advancements.spiritum.spirit_gem.title": "What Could Equal The Value?",
+  "advancements.spiritum.spirit_gem.description": "Create a Spirit Gem.",
+
+  "advancements.spiritum.bind_gem.title": "Shake My Hand",
+  "advancements.spiritum.bind_gem.description": "Bind Yourself to a Spirit Gem.",
+
+  "advancements.spiritum.living_flesh.title": "Is This Necromancy?",
+  "advancements.spiritum.living_flesh.description": "Create Living Flesh.",
+
+  "advancements.spiritum.using_poppet.title": "Puppeteering",
+  "advancements.spiritum.using_poppet.description": "Throw or Stab a Bound Poppet.",
+
+  "advancements.spiritum.obtain_hexblade.title": "A Warlock's Favorite",
+  "advancements.spiritum.obtain_hexblade.description": "Obtain a Hexblade.",
+
+  "advancements.spiritum.obtain_tuning_blade.title": "376 Hz",
+  "advancements.spiritum.obtain_tuning_blade.description": "Obtain a Tuning Blade.",
+
+  "advancements.spiritum.obtain_retrosonus.title": "(19+3.87i)(19-3.87i) Hz",
+  "advancements.spiritum.obtain_retrosonus.description": "Obtain the Retrosonus."
 }

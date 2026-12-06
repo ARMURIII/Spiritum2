@@ -1,0 +1,35 @@
+{
+  "parent": "spiritum:spiritum/obtain_gem",
+  "criteria": {
+    "living_flesh": {
+      "conditions": {
+        "items": [
+          {
+            "items": "spiritum:living_flesh"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.spiritum.living_flesh.description"
+    },
+    "icon": {
+      "count": 1,
+      "id": "spiritum:living_flesh"
+    },
+    "title": {
+      "translate": "advancements.spiritum.living_flesh.title"
+    }
+  },
+  "requirements": [
+    [
+      "living_flesh"
+    ]
+  ],
+  "rewards": {
+    "experience": 5
+  }
+}

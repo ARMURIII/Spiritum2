@@ -41,6 +41,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.potion.Potions;
 import net.minecraft.recipe.RecipeEntry;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.crash.CrashException;
@@ -352,7 +353,9 @@ public final class SpiritumJeiPlugin implements IModPlugin {
 
         public List<ItemStack> inputs(AlchemyRecipe alchemy) {
             List<ItemStack> inputs = new ArrayList<>();
-            alchemy.ingredients().forEach((item, count) -> inputs.add(new ItemStack(item, count)));
+            alchemy.ingredients().forEach((item, count) ->
+                inputs.add(new ItemStack(item.getMatchingItems().findAny().map(RegistryEntry::value).orElse(Items.AIR), count))
+            );
             return inputs;
         }
 

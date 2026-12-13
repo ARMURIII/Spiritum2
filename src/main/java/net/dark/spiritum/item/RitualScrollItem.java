@@ -16,6 +16,8 @@ import net.minecraft.item.ItemUsage;
 import net.minecraft.item.consume.UseAction;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Formatting;
@@ -47,8 +49,14 @@ public class RitualScrollItem extends Item {
 
     @Override
     public void usageTick(World world, LivingEntity user, ItemStack stack, int remainingUseTicks) {
-        if (world instanceof ServerWorld serverWorld)
-            RitualEffects.enchant(serverWorld,user.getEntityPos());
+        if (world instanceof ServerWorld serverWorld) {
+            RitualEffects.enchant(serverWorld, user.getEntityPos());
+        }
+        if (remainingUseTicks % 4 == 0)
+            user.playSound(SoundEvents.ITEM_BOOK_PAGE_TURN,0.125f, .75f+(
+                    (getMaxUseTime(stack,user)-remainingUseTicks)*1.25f/getMaxUseTime(stack,user)
+                )
+            );
     }
 
     @Override
@@ -70,6 +78,8 @@ public class RitualScrollItem extends Item {
                 copy.set(DataComponentTypes.MAX_STACK_SIZE, 16);
 
                 InteractionEffects.offering(serverWorld,user.getEntityPos());
+                serverWorld.playSound(null,pos,
+                    SoundEvents.BLOCK_BEACON_ACTIVATE, SoundCategory.BLOCKS,3f,.25f);
                 return ItemUsage.exchangeStack(stack, player, copy);
             }else
                 player.sendMessage(Text.translatable("message.spiritum.ritual_failed").formatted(Formatting.RED),true);

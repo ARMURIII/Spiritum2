@@ -1,6 +1,13 @@
 {
-  "fabric:load_conditions": [{"condition": "fabric:all_mods_loaded", "values": ["waywardalchemist"]}],
   "type": "minecraft:crafting_shapeless", "category": "misc",
-  "ingredients": ["waywardalchemist:philosophers_ash", "waywardalchemist:philosophers_ash", "waywardalchemist:philosophers_ash", "spiritum:argent_ingot", "spiritum:argent_ingot"],
-  "result": {"id": "spiritum:exalted_ingot", "count": 1}
+  "ingredients": [
+    "#spiritum:vitriols",
+    "#spiritum:vitriols",
+    "#spiritum:vitriols",
+    "spiritum:argent_ingot",
+    "spiritum:argent_ingot"
+  ],
+  "result": {
+    "id": "spiritum:exalted_ingot", "count": 1
+  }
 }

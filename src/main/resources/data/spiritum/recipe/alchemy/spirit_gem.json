@@ -2,11 +2,11 @@
   "type": "spiritum:alchemy",
   "ingredients": [
     {
-      "item": "spiritum:spirit_fragment",
+      "ingredient": "spiritum:spirit_fragment",
       "count": 8
     },
     {
-      "item": "minecraft:glowstone",
+      "ingredient": "minecraft:glowstone",
       "count": 1
     }
   ],

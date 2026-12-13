@@ -1,7 +1,7 @@
 package net.dark.spiritum.mixin;
 
 import net.dark.spiritum.magic.ring.RingMagic;
-import net.dark.spiritum.magic.ritual.statics.Vigilance;
+import net.dark.spiritum.magic.ritual.fixed.Vigilance;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.server.world.ServerWorld;

@@ -19,11 +19,14 @@ public final class CandleHarvest {
                     if (!(entity.getEntityWorld() instanceof ServerWorld world)) return;
                     ItemStack weapon = source.getWeaponStack();
                     boolean hexblade =
-                            source.isDirect() && weapon != null && weapon.isOf(SpiritumContent.HEXBLADE);
+                            source.isDirect()
+                                && weapon != null
+                                && weapon.isOf(SpiritumContent.HEXBLADE);
                     boolean retrosonus =
                             source.isDirect()
-                                    && weapon != null
-                                    && weapon.isOf(SpiritumContent.RETROSONUS);
+                                && weapon != null
+                                && weapon.isOf(SpiritumContent.RETROSONUS)
+                                && !weapon.isEmpty();
                     if ((hexblade || retrosonus) && entity instanceof PlayerEntity player) {
                         ItemStack gem = SpiritBinding.socket(weapon);
                         if (!gem.isEmpty() && (hexblade || SpiritBinding.player(gem).isEmpty())) {

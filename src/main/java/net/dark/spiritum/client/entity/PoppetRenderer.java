@@ -20,7 +20,7 @@ import java.util.WeakHashMap;
 
 public class PoppetRenderer extends EntityRenderer<PoppetEntity, PoppetRenderer.State> {
     private static final Identifier TEXTURE =
-            Identifier.of("spiritum", "textures/entity/poppet.png");
+            Identifier.of("spiritum", "textures/entity/voodoo_poppet.png");
     private final ModelPart[] parts = new ModelPart[6];
     private final Map<PoppetEntity, Pose> poses = new WeakHashMap<>();
     private static final Quaternionf MODEL_AXES =

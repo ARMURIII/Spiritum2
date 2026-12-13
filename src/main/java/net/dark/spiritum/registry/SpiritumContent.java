@@ -168,12 +168,12 @@ public final class SpiritumContent {
     public static final Item ARGENT_NEEDLE =
             custom("argent_needle", ArgentNeedleItem::new, new Item.Settings().maxCount(16));
     public static final Item HEXBLADE = hexblade();
-    public static final Item TUNED_BLADE =
+    public static final Item TUNING_BLADE =
             custom(
                     "tuned_blade",
                     TunedBladeItem::new,
                     new Item.Settings()
-                            .sword(SpiritumToolMaterials.TUNED_BLADE, 3.5f, -2.6f)
+                            .sword(SpiritumToolMaterials.TUNED_BLADE, 3f, -2.6f)
                             .attributeModifiers(
                                     AttributeModifiersComponent.builder()
                                             .add(
@@ -183,7 +183,7 @@ public final class SpiritumContent {
                                                             Item.BASE_ATTACK_DAMAGE_MODIFIER_ID,
                                                             SpiritumToolMaterials.TUNED_BLADE
                                                                             .attackDamageBonus()
-                                                                    + 3.5,
+                                                                    + 3,
                                                             EntityAttributeModifier.Operation
                                                                     .ADD_VALUE),
                                                     AttributeModifierSlot.MAINHAND)
@@ -227,14 +227,14 @@ public final class SpiritumContent {
                     "retrosonus",
                     RetrosonusItem::new,
                     new Item.Settings()
-                            .sword(SpiritumToolMaterials.TUNED_BLADE, 4, -2.6f)
+                            .sword(SpiritumToolMaterials.TUNED_BLADE, 3.5f, -2.6f)
                             .attributeModifiers(
                                     AttributeModifiersComponent.builder()
                                             .add(
                                                     EntityAttributes.ATTACK_DAMAGE,
                                                     new EntityAttributeModifier(
                                                             Item.BASE_ATTACK_DAMAGE_MODIFIER_ID,
-                                                            8,
+                                                            7.5,
                                                             EntityAttributeModifier.Operation
                                                                     .ADD_VALUE),
                                                     AttributeModifierSlot.MAINHAND)
@@ -376,7 +376,7 @@ public final class SpiritumContent {
                     entries.add(VOODOO_POPPET);
                     entries.add(CALX_OF_HADES);
                     entries.add(BOTTLE_OF_HADES);
-                    entries.add(TUNED_BLADE);
+                    entries.add(TUNING_BLADE);
                     entries.add(SUMMONERS_RING);
                     if (FabricLoader.getInstance().isDevelopmentEnvironment()) {
                         entries.add(EXALTED_INGOT);
@@ -427,6 +427,4 @@ public final class SpiritumContent {
         ITEMS.add(item);
         return item;
     }
-
-    private SpiritumContent() {}
 }

@@ -27,6 +27,7 @@ import net.dark.spiritum.magic.alchemy.VatLiquid;
 import net.dark.spiritum.magic.ritual.rites.Ritual;
 import net.dark.spiritum.registry.SpiritumContent;
 import net.dark.spiritum.registry.SpiritumRegistries;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.render.state.ItemGuiElementRenderState;
@@ -116,7 +117,8 @@ public class SpiritumEmiPlugin implements EmiPlugin {
 
         registry.removeRecipes(Spiritum.id("/none"));
 
-        registry.removeRecipes(recipe -> recipe.getOutputs().stream().anyMatch(s-> s.getItemStack().isOf(SpiritumContent.RETROSONUS)));
+        if (!FabricLoader.getInstance().isModLoaded("trickroom"))
+            registry.removeRecipes(recipe -> recipe.getOutputs().stream().anyMatch(s-> s.getItemStack().isOf(SpiritumContent.RETROSONUS)));
         registry.removeRecipes(recipe -> recipe.getOutputs().stream().anyMatch(s-> s.getItemStack().isOf(SpiritumContent.EXALTED_INGOT)));
         registry.removeRecipes(recipe -> recipe.getOutputs().stream().anyMatch(s-> s.getItemStack().isOf(SpiritumContent.RETROSONUS_UPGRADE_TEMPLATE)));
     }
@@ -349,7 +351,7 @@ public class SpiritumEmiPlugin implements EmiPlugin {
             this.id = recipe.id().getValue();
             this.time = recipe.value().duration();
             this.input = recipe.value().ingredients().entrySet().stream()
-                .map(entry -> EmiIngredient.of(Ingredient.ofItem(entry.getKey()),entry.getValue()))
+                .map(entry -> EmiIngredient.of(entry.getKey(),entry.getValue()))
                 .toList();
 
             this.output = List.of((EmiStack) recipe.value().result().map(EmiStack::of, VatLiquidEmiStack::of));

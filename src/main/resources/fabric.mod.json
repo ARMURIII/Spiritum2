@@ -3,6 +3,7 @@
   "id": "spiritum",
   "version": "${version}",
   "name": "Spiritum",
+  "icon": "assets/spiritum/icon.png",
   "description": "The art of manipulation and utilisation of spirit.",
   "authors": ["dark","ARR","eyalego"],
   "contact": {},
@@ -10,8 +11,12 @@
   "environment": "*",
   "mixins": ["spiritum.mixins.json"],
   "entrypoints": {
-    "jei_mod_plugin": ["net.dark.spiritum.client.compat.SpiritumJeiPlugin"],
-    "emi": ["net.dark.spiritum.client.compat.SpiritumEmiPlugin"],
+    "jei_mod_plugin": [
+      "net.dark.spiritum.client.compat.SpiritumJeiPlugin"
+    ],
+    "emi": [
+      "net.dark.spiritum.client.compat.SpiritumEmiPlugin"
+    ],
     "client": [
       "net.dark.spiritum.client.SpiritumClient"
     ],

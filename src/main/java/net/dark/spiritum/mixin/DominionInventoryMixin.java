@@ -1,6 +1,6 @@
 package net.dark.spiritum.mixin;
 
-import net.dark.spiritum.magic.ritual.statics.Dominion;
+import net.dark.spiritum.magic.ritual.fixed.Dominion;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.Inventory;

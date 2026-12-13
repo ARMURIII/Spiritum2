@@ -35,7 +35,7 @@ public final class Resonance {
     }
 
     public static boolean enabled(ItemStack stack) {
-        return stack.isOf(SpiritumContent.RETROSONUS);
+        return stack.isOf(SpiritumContent.RETROSONUS) && !stack.isEmpty();
     }
 
     public static void dissolve(SingingRodEntity broken) {
@@ -143,27 +143,25 @@ public final class Resonance {
         boolean replace =
                 dissolved
                         || previous != null && previous.complete()
-                        || group.stream().anyMatch(SingingRodEntity::sealed);
+                        || group.size()>=4;
         if (!replace && previous != null && group.size() < previous.count())
             return ActionResult.FAIL;
-        if (!replace
-                && (group.size() >= 4
-                        || group.stream()
-                                .anyMatch(
-                                        r ->
-                                                r.getEntityWorld() != world
-                                                        || r.squaredDistanceTo(position) > 96 * 96
-                                                        || Math.abs(r.getY() - position.y) > 4))) {
+        if (!replace && group.stream().anyMatch(
+            r -> r.getEntityWorld() != world || r.squaredDistanceTo(position) > 96*96 || Math.abs(r.getY() - position.y) > 4
+            )
+        ) {
             player.sendMessage(Text.translatable("message.spiritum.resonance_shape"), true);
             return ActionResult.FAIL;
         }
+
         var oldRods = new ArrayList<>(group);
         if (replace) group = List.of();
+
         String id = group.isEmpty() ? UUID.randomUUID().toString() : group.getFirst().group();
         rod.assign(player.getUuid(), id);
         List<SingingRodEntity> completed = new ArrayList<>(group);
         completed.add(rod);
-        if (completed.size() == 4 && polygon(completed).isEmpty()) {
+        if (completed.size() == 4 && polygon(completed,2).isEmpty()) {
             player.sendMessage(Text.translatable("message.spiritum.resonance_shape"), true);
             return ActionResult.FAIL;
         }
@@ -183,7 +181,8 @@ public final class Resonance {
                 player.getUuid(),
                 new RodOwnership.Group(
                         id, completed.size(), completed.size() == 4 ? now + 300 : now + 30));
-        if (completed.size() == 4) completed.forEach(SingingRodEntity::seal);
+        if (completed.size() > 2)
+            completed.forEach(SingingRodEntity::seal);
         player.getItemCooldownManager().set(context.getStack(), completed.size() == 4 ? 300 : 30);
         context.getStack()
                 .damage(
@@ -202,8 +201,51 @@ public final class Resonance {
         return ActionResult.SUCCESS;
     }
 
-    public static List<Vec3d> polygon(List<SingingRodEntity> rods) {
-        if (rods.size() != 4) return List.of();
+    public static ActionResult dissolve(ItemUsageContext context) {
+        var player = context.getPlayer();
+        if (player == null) return ActionResult.PASS;
+        if (!(context.getWorld() instanceof ServerWorld world))
+            return ActionResult.SUCCESS;
+        var ownership =
+                world.getServer()
+                        .getOverworld()
+                        .getPersistentStateManager()
+                        .getOrCreate(RodOwnership.TYPE);
+        var previous = ownership.get(player.getUuid());
+        long now = world.getServer().getOverworld().getTime();
+        if (previous != null && previous.readyAt() > now) return ActionResult.FAIL;
+        List<SingingRodEntity> group = new ArrayList<>();
+        for (var otherWorld : world.getServer().getWorlds()) {
+            for (int entityId : new ArrayList<>(LOADED_RODS.getOrDefault(otherWorld, Set.of()))) {
+                var entity = otherWorld.getEntityById(entityId);
+                if (entity instanceof SingingRodEntity other
+                        && other.isAlive()
+                        && player.getUuid().equals(other.owner())
+                        && !otherWorld
+                                .getPersistentStateManager()
+                                .getOrCreate(DissolvedRodGroups.TYPE)
+                                .contains(other.group())) {
+                    if (previous == null || previous.group().equals(other.group()))
+                        group.add(other);
+                }
+            }
+        }
+        if (previous != null) {
+            for (var otherWorld : world.getServer().getWorlds())
+                otherWorld
+                    .getPersistentStateManager()
+                    .getOrCreate(DissolvedRodGroups.TYPE)
+                    .add(previous.group());
+        }
+        group.forEach(Resonance::dissolve);
+
+        player.getItemCooldownManager().set(context.getStack(), 300);
+
+        return ActionResult.SUCCESS;
+    }
+
+    public static List<Vec3d> polygon(List<SingingRodEntity> rods, int limit) {
+        if (rods.size() <= limit) return List.of();
         double x = rods.stream().mapToDouble(Entity::getX).average().orElse(0);
         double z = rods.stream().mapToDouble(Entity::getZ).average().orElse(0);
         var points =
@@ -211,9 +253,9 @@ public final class Resonance {
                         .map(Entity::getEntityPos)
                         .sorted(Comparator.comparingDouble(p -> Math.atan2(p.z - z, p.x - x)))
                         .toList();
-        for (int i = 0; i < 4; i++)
+        /*for (int i = 0; i < 4; i++)
             if (cross(points.get(i), points.get((i + 1) % 4), points.get((i + 2) % 4)) < .1)
-                return List.of();
+                return List.of();*/
         return points;
     }
 
@@ -222,8 +264,8 @@ public final class Resonance {
     }
 
     private static boolean inside(List<Vec3d> polygon, Vec3d point) {
-        for (int i = 0; i < 4; i++)
-            if (cross(polygon.get(i), polygon.get((i + 1) % 4), point) < -1E-4) return false;
+        for (int i = 0; i < polygon.size(); i++)
+            if (cross(polygon.get(i), polygon.get((i + 1) % polygon.size()), point) < -1E-4) return false;
         return true;
     }
 
@@ -236,20 +278,26 @@ public final class Resonance {
         for (var rod : nearby(entity.getEntityWorld(), entity.getBoundingBox()))
             if (rod.sealed() && !rod.group().isEmpty())
                 groups.computeIfAbsent(rod.group(), id -> new ArrayList<>()).add(rod);
+        var polygons = new ArrayList<List<Vec3d>>();
+        Vec3d start = entity.getEntityPos();
         for (var rods : groups.values()) {
-            var polygon = polygon(rods);
+            var polygon = polygon(rods,2);
             if (polygon.isEmpty()) continue;
-            Vec3d start = entity.getEntityPos();
             if (!inside(polygon, start)) continue;
-            movement = constrain(polygon,start,movement);
+            if (!polygons.contains(polygon))
+                polygons.add(polygon);
         }
-        return movement;
+
+        return constrain(polygons,start,movement);
     }
 
-    public static Vec3d constrain(List<Vec3d> polygon, Vec3d pos, Vec3d vel) {
-        double px = pos.x, pz = pos.z;
-        double remX = vel.x, remZ = vel.z;
-        double totalX = 0, totalZ = 0;
+    public static Vec3d constrain(List<List<Vec3d>> polygons, Vec3d pos, Vec3d vel) {
+        double px = pos.x;
+        double pz = pos.z;
+        double remX = vel.x;
+        double remZ = vel.z;
+        double totalX = 0 ;
+        double totalZ = 0;
 
         double[] nxs = new double[4];
         double[] nzs = new double[4];
@@ -259,17 +307,20 @@ public final class Resonance {
             if (remX * remX + remZ * remZ < 1E-8*1E-8) break;
 
             double bestT = Double.POSITIVE_INFINITY;
-            double bestNx = 0, bestNz = 0;
+            double bestNx = 0;
+            double bestNz = 0;
 
-            for (int j = 0; j < polygon.size(); j++) {
-                Vec3d a = polygon.get(j);
-                Vec3d b = polygon.get((j + 1) % polygon.size());
-
-                double[] hit = sweepAgainstEdge(px, pz, remX, remZ, a.x, a.z, b.x, b.z);
-                if (hit != null && hit[0] < bestT) {
-                    bestT = hit[0];
-                    bestNx = hit[1];
-                    bestNz = hit[2];
+            for (List<Vec3d> poly : polygons) {
+                int n = poly.size();
+                for (int vertex = 0; vertex < n; vertex++) {
+                    Vec3d a = poly.get(vertex);
+                    Vec3d b = poly.get((vertex + 1) % n);
+                    double[] hit = sweepAgainstEdge(px, pz, remX, remZ, a.x, a.z, b.x, b.z);
+                    if (hit != null && hit[0] < bestT) {
+                        bestT = hit[0];
+                        bestNx = hit[1];
+                        bestNz = hit[2];
+                    }
                 }
             }
 
@@ -279,7 +330,7 @@ public final class Resonance {
                 break;
             }
 
-            double t = Math.max(0.0, bestT);
+            double t = Math.clamp(bestT, 0, 1);
             double mx = remX * t, mz = remZ * t;
             px += mx; pz += mz;
             totalX += mx; totalZ += mz;
@@ -291,11 +342,13 @@ public final class Resonance {
                 remZ -= dot * bestNz;
             }
 
-            boolean cornered = false;
             for (int k = 0; k < count; k++) {
-                if (remX * nxs[k] + remZ * nzs[k] < -1E-8) { cornered = true; break; }
+                if (remX * nxs[k] + remZ * nzs[k] < -1E-8) {
+                    remX = 0;
+                    remZ = 0;
+                    break;
+                }
             }
-            if (cornered) break;
 
             nxs[count] = bestNx;
             nzs[count] = bestNz;
@@ -308,66 +361,88 @@ public final class Resonance {
                                              double ax, double az, double bx, double bz) {
         double ex = bx - ax, ez = bz - az;
         double len = Math.sqrt(ex * ex + ez * ez);
-        if (len < 1E-8) return null;
-
         double half = .8/2;
 
-        double tx = ex / len;
-        double tz = ez / len;
-        double nx = -tz;
-        double nz = tx;
+        int slabCount = len > 1E-8 ? 3 : 2;
+        double[] sx = new double[3];
+        double[] sz = new double[3];
+        double[] c = new double[3];
+        double[] w = new double[3];
 
-        double rx = px - ax, rz = pz - az;
-
-        double[][] axes = {
-            { tx * rx + tz * rz, tx * dx + tz * dz,
-                len * 0.5 + half * (Math.abs(tx) + Math.abs(tz)) + half, len * 0.5 },
-            { nx * rx + nz * rz, nx * dx + nz * dz,
-                half * (Math.abs(nx) + Math.abs(nz)) + 1E-4, 0 }
-        };
+        sx[0] = 1; sz[0] = 0; c[0] = (ax + bx) * 0.5; w[0] = Math.abs(ex) * 0.5 + half + 1E-4;
+        sx[1] = 0; sz[1] = 1; c[1] = (az + bz) * 0.5; w[1] = Math.abs(ez) * 0.5 + half + 1E-4;
+        if (slabCount == 3) {
+            double nx = -ez / len, nz = ex / len;
+            sx[2] = nx; sz[2] = nz;
+            c[2] = nx * ax + nz * az;
+            w[2] = half * (Math.abs(nx) + Math.abs(nz)) + 1E-4;
+        }
 
         double tEnter = Double.NEGATIVE_INFINITY;
         double tExit  = Double.POSITIVE_INFINITY;
+        double enterNx = 0;
+        double enterNz = 0;
 
-        for (double[] s : axes) {
-            double dist = s[0] - s[3];
-            double speed = s[1];
-            double w = s[2];
+        double minDepth = Double.POSITIVE_INFINITY;
+        double penNx = 0;
+        double penNz = 0;
+
+        for (int k = 0; k < slabCount; k++) {
+            double dist  = sx[k] * px + sz[k] * pz - c[k];
+            double speed = sx[k] * dx + sz[k] * dz;
+            double depth = w[k] - Math.abs(dist);
+
+            if (depth < minDepth) {
+                minDepth = depth;
+                double sign = Math.signum(dist);
+                penNx = sign * sx[k];
+                penNz = sign * sz[k];
+            }
 
             if (Math.abs(speed) < 1E-8) {
-                if (Math.abs(dist) > w) return null;
+                if (depth < 0) return null;
                 continue;
             }
 
-            double t1 = (-w - dist) / speed;
-            double t2 = ( w - dist) / speed;
+            double t1 = (-w[k] - dist) / speed;
+            double t2 = ( w[k] - dist) / speed;
             if (t1 > t2) { double tmp = t1; t1 = t2; t2 = tmp; }
 
-            tEnter = Math.max(tEnter, t1);
-            tExit  = Math.min(tExit, t2);
+            if (t1 > tEnter) {
+                tEnter = t1;
+                if (speed > 0) {
+                    enterNx = -sx[k];
+                    enterNz = -sz[k];
+                }
+                else {
+                    enterNx = sx[k];
+                    enterNz = sz[k];
+                }
+            }
+            tExit = Math.min(tExit, t2);
             if (tEnter > tExit) return null;
         }
 
-        if (tEnter < -1E-7 || tEnter > 1) return null;
+        if (tExit < 0 || tEnter > 1) return null;
 
-        double along = dx * nx + dz * nz;
-        if (Math.abs(along) < 1E-8) return null;
-        if (along > 0) { nx = -nx; nz = -nz; }
+        if (tEnter >= 0)
+            return new double[]{tEnter, enterNx, enterNz};
 
-        return new double[]{tEnter, nx, nz};
+        if (dx * penNx + dz * penNz >= 0) return null;
+
+        return new double[]{0.0, penNx, penNz};
     }
 
     public static void particles(ServerWorld world, SingingRodEntity rod) {
-        if (!rod.sealed()) return;
         var rods =
                 nearby(world, rod.getBoundingBox()).stream()
                         .filter(r -> r.group().equals(rod.group()))
                         .toList();
         if (rods.stream().anyMatch(r -> r.getId() < rod.getId())) return;
-        var polygon = polygon(rods);
+        var polygon = polygon(rods,1);
         if (polygon.isEmpty()) return;
-        for (int i = 0; i < 4; i++) {
-            Vec3d a = polygon.get(i), b = polygon.get((i + 1) % 4);
+        for (int i = 0; i < polygon.size(); i++) {
+            Vec3d a = polygon.get(i), b = polygon.get((i + 1) % polygon.size());
             int steps = Math.clamp((int) a.distanceTo(b) * 2L, 2, 32);
             for (int j = 0; j <= steps; j++) {
                 Vec3d p = a.lerp(b, (double) j / steps);

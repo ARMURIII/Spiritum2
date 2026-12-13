@@ -2,7 +2,7 @@
   "type": "spiritum:alchemy",
   "ingredients": [
     {
-      "item": "spiritum:argent_ingot",
+      "ingredient": "spiritum:argent_ingot",
       "count": 1
     }
   ],

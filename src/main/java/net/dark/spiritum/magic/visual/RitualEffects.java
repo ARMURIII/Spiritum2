@@ -2,10 +2,10 @@ package net.dark.spiritum.magic.visual;
 
 import net.dark.spiritum.Spiritum;
 import net.dark.spiritum.entity.OwnedDemonEntity;
+import net.dark.spiritum.magic.ritual.fixed.Dominion;
+import net.dark.spiritum.magic.ritual.fixed.Vigilance;
+import net.dark.spiritum.magic.ritual.fixed.Warding;
 import net.dark.spiritum.magic.ritual.rites.Ritual;
-import net.dark.spiritum.magic.ritual.statics.Dominion;
-import net.dark.spiritum.magic.ritual.statics.Vigilance;
-import net.dark.spiritum.magic.ritual.statics.Warding;
 import net.dark.spiritum.registry.SpiritumEntities;
 import net.dark.spiritum.registry.SpiritumParticles;
 import net.minecraft.block.*;
@@ -89,7 +89,6 @@ public final class RitualEffects {
                 }
             }
         });
-
         ID2SUSTAIN_MAP.put(Spiritum.id("warding"),Pair.of(1, Warding::add));
         ID2SUSTAIN_MAP.put(Spiritum.id("vigilance"),Pair.of(1, Vigilance::add));
         ID2SUSTAIN_MAP.put(Spiritum.id("dominion"),Pair.of(1, Dominion::add));

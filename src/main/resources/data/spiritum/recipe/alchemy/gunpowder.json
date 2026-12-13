@@ -2,15 +2,15 @@
   "type": "spiritum:alchemy",
   "ingredients": [
     {
-      "item": "minecraft:redstone",
+      "ingredient": "minecraft:redstone",
       "count": 1
     },
     {
-      "item": "minecraft:glowstone_dust",
+      "ingredient": "minecraft:glowstone_dust",
       "count": 1
     },
     {
-      "item": "minecraft:charcoal",
+      "ingredient": "minecraft:charcoal",
       "count": 1
     }
   ],

@@ -2,11 +2,11 @@
   "type": "spiritum:alchemy",
   "ingredients": [
     {
-      "item": "spiritum:living_flesh",
+      "ingredient": "spiritum:living_flesh",
       "count": 2
     },
     {
-      "item": "spiritum:hex_ash",
+      "ingredient": "spiritum:hex_ash",
       "count": 2
     }
   ],

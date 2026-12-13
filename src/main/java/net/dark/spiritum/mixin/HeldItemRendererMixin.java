@@ -20,8 +20,8 @@ public class HeldItemRendererMixin {
     @WrapMethod(method = "applyEquipOffset")
     private void spiritum$tuningBladeNoEquip(MatrixStack matrices, Arm arm, float equipProgress, Operation<Void> original) {
         if (
-            this.client.player != null && this.client.player.getStackInArm(arm).isOf(SpiritumContent.TUNED_BLADE) &&
-            this.client.player.isUsingItem() && this.client.player.getActiveItem().isOf(SpiritumContent.TUNED_BLADE)
+            this.client.player != null && this.client.player.getStackInArm(arm).isOf(SpiritumContent.TUNING_BLADE) &&
+            this.client.player.isUsingItem() && this.client.player.getActiveItem().isOf(SpiritumContent.TUNING_BLADE)
         ) {
             original.call(matrices, arm, 0f);
             return;

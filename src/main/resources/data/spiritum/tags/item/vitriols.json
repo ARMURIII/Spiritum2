@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "waywardalchemist:philosophers_ash",
+      "required": false
+    },
+    {
+      "id": "spiritum:vitriol",
+      "required": false
+    }
+  ]
+}

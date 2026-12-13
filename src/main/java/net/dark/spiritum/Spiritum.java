@@ -3,10 +3,12 @@ package net.dark.spiritum;
 import net.dark.spiritum.advancement.SpiritumCriteria;
 import net.dark.spiritum.block.entity.HexingTableBlockEntity;
 import net.dark.spiritum.block.entity.OfferingBlockEntity;
+import net.dark.spiritum.exaldrenaline.Exaldrenaline;
+import net.dark.spiritum.item.tag.SpiritumItemTags;
 import net.dark.spiritum.magic.alchemy.AlchemyRecipe;
 import net.dark.spiritum.magic.ring.RingMagic;
 import net.dark.spiritum.magic.ritual.SpiritumRituals;
-import net.dark.spiritum.magic.ritual.statics.Warding;
+import net.dark.spiritum.magic.ritual.fixed.Warding;
 import net.dark.spiritum.network.SelectedHexingSlotPayload;
 import net.dark.spiritum.network.TunedBladeTargetPayload;
 import net.dark.spiritum.registry.*;
@@ -18,9 +20,12 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Identifier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class Spiritum implements ModInitializer {
     public static final String MOD_ID = "spiritum";
+    public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
     public static Identifier id(String path) {
         return Identifier.of(MOD_ID,path);
@@ -51,6 +56,7 @@ public class Spiritum implements ModInitializer {
         SpiritumRituals.NONE.result();
         SpiritumVatLiquids.initialize();
         SpiritumContent.initialize();
+        SpiritumItemTags.initialize();
         AlchemyRecipe.initialize();
         SpiritumEntities.initialize();
         SpiritumParticles.initialize();
@@ -72,5 +78,11 @@ public class Spiritum implements ModInitializer {
                         }
                     return ActionResult.PASS;
                 });
+
+        try {
+            new Exaldrenaline().onInitialize();
+        }catch (Exception ignored) {
+            LOGGER.info("Spiritum couldn't load something... Other features are unaffected.");
+        }
     }
 }

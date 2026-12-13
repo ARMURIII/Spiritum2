@@ -11,7 +11,6 @@ import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
-import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.mob.PathAwareEntity;
 import net.minecraft.registry.tag.DamageTypeTags;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -40,8 +39,8 @@ public class SingingRodEntity extends PathAwareEntity {
 
     public static DefaultAttributeContainer.Builder attributes() {
         return createMobAttributes()
-                .add(EntityAttributes.MAX_HEALTH, 10)
-                .add(EntityAttributes.ARMOR, 15)
+                .add(EntityAttributes.MAX_HEALTH, 4)
+                .add(EntityAttributes.ARMOR, 10)
                 .add(EntityAttributes.MOVEMENT_SPEED, 0)
                 .add(EntityAttributes.KNOCKBACK_RESISTANCE, 1);
     }
@@ -107,6 +106,11 @@ public class SingingRodEntity extends PathAwareEntity {
 
     @Override
     protected @Nullable SoundEvent getHurtSound(DamageSource source) {
+        return SoundEvents.BLOCK_AMETHYST_CLUSTER_BREAK;
+    }
+
+    @Override
+    protected @Nullable SoundEvent getDeathSound() {
         return SoundEvents.BLOCK_AMETHYST_BLOCK_BREAK;
     }
 
@@ -116,63 +120,35 @@ public class SingingRodEntity extends PathAwareEntity {
 
     @Override
     public boolean damage(ServerWorld world, DamageSource source, float amount) {
-        if (this.isInvulnerableTo(world, source)) {
-            return false;
-        } else if (this.isDead()) {
-            return false;
-        } else if (source.isIn(DamageTypeTags.IS_FIRE) && this.hasStatusEffect(StatusEffects.FIRE_RESISTANCE)) {
-            return false;
+        amount = Math.min(2f,amount);
+        this.despawnCounter = 0;
+        boolean sendDamage = true;
+
+        if (this.timeUntilRegen > 10.0F && !source.isIn(DamageTypeTags.BYPASSES_COOLDOWN)) {
+            if (amount <= this.lastDamageTaken)
+                return false;
+            this.applyDamage(world, source, amount - this.lastDamageTaken);
+            this.lastDamageTaken = amount;
+            sendDamage = false;
         } else {
-            if (this.isSleeping()) {
-                this.wakeUp();
-            }
-
-            this.despawnCounter = 0;
-            if (amount < 0.0F) {
-                amount = 0.0F;
-            }
-
-            float g = this.getDamageBlockedAmount(world, source, amount);
-            amount -= g;
-            boolean bl = g > 0.0F;
-
-            if (Float.isNaN(amount) || Float.isInfinite(amount)) {
-                amount = Float.MAX_VALUE;
-            }
-
-            boolean bl2 = true;
-            if (this.timeUntilRegen > 10.0F && !source.isIn(DamageTypeTags.BYPASSES_COOLDOWN)) {
-                if (amount <= this.lastDamageTaken) {
-                    return false;
-                }
-
-                this.applyDamage(world, source, amount - this.lastDamageTaken);
-                this.lastDamageTaken = amount;
-                bl2 = false;
-            } else {
-                this.lastDamageTaken = amount;
-                this.timeUntilRegen = 20;
-                this.applyDamage(world, source, amount);
-                this.maxHurtTime = 10;
-                this.hurtTime = this.maxHurtTime;
-            }
-            if (bl2)
-                world.sendEntityDamage(this, source);
-
-            if (this.isDead())
-                    this.onDeath(source);
-            else if (bl2)
-                this.playHurtSound(source);
-
-
-            boolean bl3 = !bl || amount > 0.0F;
-
-            if (source.getAttacker() instanceof ServerPlayerEntity serverPlayer)
-                Criteria.PLAYER_HURT_ENTITY.trigger(serverPlayer, this, source, amount, amount, bl);
-
-
-            return bl3;
+            this.lastDamageTaken = amount;
+            this.timeUntilRegen = 20;
+            this.applyDamage(world, source, amount);
+            this.maxHurtTime = 10;
+            this.hurtTime = this.maxHurtTime;
         }
+
+        if (sendDamage)
+            world.sendEntityDamage(this, source);
+
+        if (this.isDead())
+            this.onDeath(source);
+        else if (sendDamage)
+            this.playHurtSound(source);
+
+        if (source.getAttacker() instanceof ServerPlayerEntity serverPlayer)
+            Criteria.PLAYER_HURT_ENTITY.trigger(serverPlayer, this, source, amount, amount, false);
+        return true;
     }
 
     @Override

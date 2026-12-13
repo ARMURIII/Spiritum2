@@ -57,9 +57,10 @@ public class TunedBladeItem extends GemSocketItem {
 
     @Override
     public ActionResult useOnBlock(ItemUsageContext context) {
-        if (context.getPlayer() == null
-                || context.getPlayer().isSneaking()
-                || !Resonance.enabled(context.getStack())) return ActionResult.PASS;
+        if (context.getPlayer() == null || !Resonance.enabled(context.getStack())) return ActionResult.PASS;
+
+        if (context.getPlayer().isSneaking())
+            return Resonance.dissolve(context);
         return Resonance.place(context);
     }
 

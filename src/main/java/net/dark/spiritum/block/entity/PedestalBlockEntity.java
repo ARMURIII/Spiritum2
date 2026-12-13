@@ -6,10 +6,10 @@ import net.dark.spiritum.item.RitualScrollItem;
 import net.dark.spiritum.magic.ring.RingMagic;
 import net.dark.spiritum.magic.ritual.RitualUtils;
 import net.dark.spiritum.magic.ritual.SpiritumRituals;
+import net.dark.spiritum.magic.ritual.fixed.Dominion;
+import net.dark.spiritum.magic.ritual.fixed.Vigilance;
+import net.dark.spiritum.magic.ritual.fixed.Warding;
 import net.dark.spiritum.magic.ritual.rites.Ritual;
-import net.dark.spiritum.magic.ritual.statics.Dominion;
-import net.dark.spiritum.magic.ritual.statics.Vigilance;
-import net.dark.spiritum.magic.ritual.statics.Warding;
 import net.dark.spiritum.magic.visual.InteractionEffects;
 import net.dark.spiritum.magic.visual.RitualEffects;
 import net.dark.spiritum.registry.SpiritumContent;
@@ -20,6 +20,8 @@ import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvents;
 import net.minecraft.storage.ReadView;
 import net.minecraft.storage.WriteView;
 import net.minecraft.text.Text;
@@ -63,6 +65,7 @@ public class PedestalBlockEntity extends OfferingBlockEntity {
         add(stack.copyWithCount(amount));
         if (!player.isCreative()) stack.decrement(amount);
         InteractionEffects.offering(world, pos);
+        this.getWorld().playSound(null,this.pos,SoundEvents.ENTITY_ITEM_FRAME_ROTATE_ITEM, SoundCategory.BLOCKS,.75f,.5f);
     }
     public void insert(ItemStack stack) {
         if (!activeRitual.isEmpty()) return;
@@ -70,6 +73,7 @@ public class PedestalBlockEntity extends OfferingBlockEntity {
         add(stack.copyWithCount(amount));
         stack.decrement(amount);
         InteractionEffects.offering(world, pos);
+        this.getWorld().playSound(null,this.pos,SoundEvents.ENTITY_ITEM_FRAME_ROTATE_ITEM, SoundCategory.BLOCKS,.75f,.5f);
     }
 
     public void extract(PlayerEntity player) {
@@ -80,6 +84,7 @@ public class PedestalBlockEntity extends OfferingBlockEntity {
             offerings.clear();
         } else player.getInventory().offerOrDrop(offerings.removeLast());
         InteractionEffects.offering(world, pos);
+        this.getWorld().playSound(null,this.pos,SoundEvents.ENTITY_ITEM_FRAME_REMOVE_ITEM, SoundCategory.BLOCKS,.25f,.5f);
         changed();
     }
 
@@ -119,6 +124,9 @@ public class PedestalBlockEntity extends OfferingBlockEntity {
         extinguished.clear();
         sustained = false;
         changed();
+        if (this.getWorld() instanceof ServerWorld serverWorld)
+            serverWorld.playSound(null,this.pos,
+                SoundEvents.BLOCK_BEACON_POWER_SELECT, SoundCategory.BLOCKS,.5f,.25f);
         return true;
     }
 
@@ -237,6 +245,9 @@ public class PedestalBlockEntity extends OfferingBlockEntity {
                         Block.dropStack(world, pos.up(), rite.result());
                     if (rite.id().getPath().endsWith("_binding") && !boundGem.isEmpty())
                         Block.dropStack(world, pos.up(), boundGem);
+
+                    server.playSound(null,pos,
+                        SoundEvents.BLOCK_BEACON_ACTIVATE, SoundCategory.BLOCKS,1f,.25f);
                 }
                 pedestal.stop();
             }

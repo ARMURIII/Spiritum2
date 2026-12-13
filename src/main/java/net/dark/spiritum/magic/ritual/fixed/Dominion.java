@@ -1,4 +1,4 @@
-package net.dark.spiritum.magic.ritual.statics;
+package net.dark.spiritum.magic.ritual.fixed;
 
 import net.dark.spiritum.Spiritum;
 import net.dark.spiritum.block.entity.PedestalBlockEntity;

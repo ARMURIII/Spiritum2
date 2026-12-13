@@ -1,6 +1,6 @@
 package net.dark.spiritum.mixin;
 
-import net.dark.spiritum.magic.ritual.statics.Dominion;
+import net.dark.spiritum.magic.ritual.fixed.Dominion;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;

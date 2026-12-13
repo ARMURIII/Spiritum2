@@ -250,14 +250,14 @@ public class VatBlockEntity extends OfferingBlockEntity {
 
             return recipes.stream().filter(recipe -> recipe.value().fluid() == getFluid())
                 .anyMatch(r -> r.value().inputs().stream()
-                    .anyMatch(input -> stack.isOf(input.item())));
+                    .anyMatch(input -> input.ingredient().test(stack)));
         }
         if (world instanceof ClientWorld client) {
             var recipes = client.getRecipeManager().getSynchronizedRecipes().getAllOfType(AlchemyRecipe.TYPE);
 
             return recipes.stream().filter(recipe -> recipe.value().fluid() == getFluid())
                 .anyMatch(r -> r.value().inputs().stream()
-                    .anyMatch(input -> stack.isOf(input.item())));
+                    .anyMatch(input -> input.ingredient().test(stack)));
         }
         return false;
     }

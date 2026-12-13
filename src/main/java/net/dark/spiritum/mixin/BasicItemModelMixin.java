@@ -26,11 +26,11 @@ public class BasicItemModelMixin {
         @Local(argsOnly = true) ItemStack stack,
         @Local(argsOnly = true) HeldItemContext heldItemContext
         ) {
-        if (stack.isOf(SpiritumContent.TUNED_BLADE)) {
+        if (stack.isOf(SpiritumContent.TUNING_BLADE)) {
             if (mode.isFirstPerson()) {
                 TunedBladeFirstPersonAnimation.get(mode).addSettings(instance, state, stack);
                 return;
-            } else if (mode != ItemDisplayContext.GROUND && mode != ItemDisplayContext.GUI && heldItemContext.getEntity() != null) {
+            } else if (mode != ItemDisplayContext.GROUND && mode != ItemDisplayContext.GUI && mode != ItemDisplayContext.NONE && heldItemContext != null && heldItemContext.getEntity() != null) {
                 TunedBladeInHandAnimation.get(mode, heldItemContext.getEntity().getUuid()).addSettings(instance, state, heldItemContext.getEntity());
                 return;
             }

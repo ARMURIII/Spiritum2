@@ -1,12 +1,12 @@
 package net.dark.spiritum.magic.ritual;
 
 import net.dark.spiritum.Spiritum;
+import net.dark.spiritum.magic.ritual.fixed.Vigilance;
+import net.dark.spiritum.magic.ritual.fixed.Warding;
 import net.dark.spiritum.magic.ritual.rites.NoneRitual;
 import net.dark.spiritum.magic.ritual.rites.Ritual;
 import net.dark.spiritum.magic.ritual.rites.SustainRitual;
 import net.dark.spiritum.magic.ritual.rites.TriggerRitual;
-import net.dark.spiritum.magic.ritual.statics.Vigilance;
-import net.dark.spiritum.magic.ritual.statics.Warding;
 import net.dark.spiritum.registry.SpiritumContent;
 import net.dark.spiritum.registry.SpiritumEntities;
 import net.dark.spiritum.registry.SpiritumRegistries;

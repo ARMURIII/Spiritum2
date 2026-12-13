@@ -39,7 +39,7 @@ public class GemSocketItem extends Item {
 
     @Override
     public Optional<TooltipData> getTooltipData(ItemStack stack) {
-        return Optional.of(new GemSocketTooltipData(SpiritBinding.socket(stack)));
+        return Optional.of(new GemSocketTooltipData(stack,SpiritBinding.socket(stack)));
     }
 
     @Override

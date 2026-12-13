@@ -9,15 +9,11 @@ import net.dark.spiritum.registry.SpiritumRegistries;
 import net.fabricmc.fabric.api.recipe.v1.sync.RecipeSynchronization;
 import net.minecraft.fluid.Fluid;
 import net.minecraft.fluid.Fluids;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
-import net.minecraft.recipe.IngredientPlacement;
-import net.minecraft.recipe.Recipe;
-import net.minecraft.recipe.RecipeSerializer;
-import net.minecraft.recipe.RecipeType;
+import net.minecraft.recipe.*;
 import net.minecraft.recipe.book.RecipeBookCategories;
 import net.minecraft.recipe.book.RecipeBookCategory;
 import net.minecraft.recipe.input.RecipeInput;
@@ -26,14 +22,17 @@ import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.world.World;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /** A datapack recipe for the vat; counts can span multiple dropped stacks. */
 public record AlchemyRecipe(List<Input> inputs, Either<ItemStack, Fluid> result, Fluid fluid, List<ItemStack> byproducts, int duration)
         implements Recipe<RecipeInput> {
-    public record Input(Item item, int count) {
+    public record Input(Ingredient ingredient, int count) {
         public static final Codec<Input> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Registries.ITEM.getCodec().fieldOf("item").forGetter(Input::item),
+                Ingredient.CODEC.fieldOf("ingredient").forGetter(Input::ingredient),
                 Codec.intRange(1, 64).optionalFieldOf("count", 1).forGetter(Input::count)
         ).apply(instance, Input::new));
     }
@@ -52,7 +51,9 @@ public record AlchemyRecipe(List<Input> inputs, Either<ItemStack, Fluid> result,
     };
     public static final RecipeSerializer<AlchemyRecipe> SERIALIZER = new RecipeSerializer<>() {
         @Override
-        public MapCodec<AlchemyRecipe> codec() { return CODEC; }
+        public MapCodec<AlchemyRecipe> codec() {
+            return CODEC;
+        }
         @Override
         public PacketCodec<RegistryByteBuf, AlchemyRecipe> packetCodec() {
             return PacketCodecs.registryCodec(CODEC.codec());
@@ -65,31 +66,41 @@ public record AlchemyRecipe(List<Input> inputs, Either<ItemStack, Fluid> result,
         RecipeSynchronization.synchronizeRecipeSerializer(SERIALIZER);
     }
 
-    public Map<Item,Integer> ingredients() {
-        Map<Item, Integer> ingredients = new LinkedHashMap<>();
-        inputs().forEach(input -> ingredients.merge(input.item(), input.count(), Integer::sum));
+    public Map<Ingredient,Integer> ingredients() {
+        Map<Ingredient, Integer> ingredients = new LinkedHashMap<>();
+        inputs().forEach(input -> ingredients.merge(input.ingredient(), input.count(), Integer::sum));
         return ingredients;
     }
 
 
     public boolean matches(List<ItemStack> stacks) {
-        Map<Item, Integer> counts = new HashMap<>();
-        for (ItemStack stack : stacks)
-            if (!stack.isEmpty()) counts.merge(stack.getItem(), stack.getCount(), Integer::sum);
-        Map<Item, Integer> ingredients = new LinkedHashMap<>();
-        inputs().forEach(input -> ingredients.merge(input.item(), input.count(), Integer::sum));
+        List<ItemStack> counts = new ArrayList<>();
+        for (ItemStack stack : stacks) {
+            if (!stack.isEmpty()) {
+                ItemStack present = counts.stream().filter(s->ItemStack.areItemsAndComponentsEqual(stack.copyWithCount(s.getCount()),s)).findFirst().orElse(ItemStack.EMPTY);
+                if (present.isEmpty())
+                    counts.add(stack);
+                else
+                    counts.set(counts.indexOf(present),present.copyWithCount(present.getCount()+stack.getCount()));
+            }
+        }
+        Map<Ingredient, Integer> ingredients = new LinkedHashMap<>();
+        inputs().forEach(input -> ingredients.merge(input.ingredient(), input.count(), Integer::sum));
         return ingredients.entrySet().stream()
-            .allMatch(e -> counts.getOrDefault(e.getKey(), 0) >= e.getValue());
+            .allMatch(e -> {
+                ItemStack present = counts.stream().filter(s -> e.getKey().test(s)).findFirst().orElse(ItemStack.EMPTY);
+                return present.getCount() >= e.getValue();
+            });
     }
 
     public void consume(List<ItemStack> stacks) {
         if (!matches(stacks)) throw new IllegalStateException("Missing ingredients for alchemy recipe");
-        Map<Item, Integer> ingredients = new LinkedHashMap<>();
-        inputs().forEach(input -> ingredients.merge(input.item(), input.count(), Integer::sum));
+        Map<Ingredient, Integer> ingredients = new LinkedHashMap<>();
+        inputs().forEach(input -> ingredients.merge(input.ingredient(), input.count(), Integer::sum));
         for (var entry : ingredients.entrySet()) {
             int needed = entry.getValue();
             for (ItemStack stack : stacks)
-                if (stack.isOf(entry.getKey())) {
+                if (entry.getKey().test(stack)) {
                     int take = Math.min(needed, stack.getCount());
                     stack.decrement(take);
                     needed -= take;

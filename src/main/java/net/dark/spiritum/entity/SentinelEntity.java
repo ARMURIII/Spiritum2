@@ -1,6 +1,6 @@
 package net.dark.spiritum.entity;
 
-import net.dark.spiritum.magic.ritual.statics.Vigilance;
+import net.dark.spiritum.magic.ritual.fixed.Vigilance;
 import net.dark.spiritum.registry.SpiritumContent;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;

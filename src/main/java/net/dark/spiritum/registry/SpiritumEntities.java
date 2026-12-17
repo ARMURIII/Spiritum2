@@ -2,64 +2,64 @@ package net.dark.spiritum.registry;
 
 import net.dark.spiritum.entity.*;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.SpawnGroup;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
 
 public final class SpiritumEntities {
     public static final EntityType<SingingRodEntity> SINGING_ROD =
             register(
                     "singing_rod",
-                    EntityType.Builder.create(SingingRodEntity::new, SpawnGroup.MISC)
-                            .dimensions(.25f, 4f)
-                            .maxTrackingRange(64)
-                            .trackingTickInterval(1));
+                    EntityType.Builder.of(SingingRodEntity::new, MobCategory.MISC)
+                            .sized(.25f, 4f)
+                            .clientTrackingRange(64)
+                            .updateInterval(1));
     public static final EntityType<PoppetEntity> POPPET =
             register(
                     "poppet",
-                    EntityType.Builder.create(PoppetEntity::new, SpawnGroup.MISC)
-                            .dimensions(.6f, .8f)
-                            .maxTrackingRange(10)
-                            .trackingTickInterval(1));
+                    EntityType.Builder.of(PoppetEntity::new, MobCategory.MISC)
+                            .sized(.6f, .8f)
+                            .clientTrackingRange(10)
+                            .updateInterval(1));
 
     public static final EntityType<SentinelEntity> SENTINEL = register("sentinel",
-    EntityType.Builder.create(SentinelEntity::new, SpawnGroup.CREATURE)
-            .dimensions(.7f, 2f).maxTrackingRange(10));
+    EntityType.Builder.of(SentinelEntity::new, MobCategory.CREATURE)
+            .sized(.7f, 2f).clientTrackingRange(10));
     private static <T extends Entity> EntityType<T> register(
             String id, EntityType.Builder<T> builder) {
-        var key = RegistryKey.of(RegistryKeys.ENTITY_TYPE, SpiritumContent.id(id));
-        return Registry.register(Registries.ENTITY_TYPE, key, builder.build(key));
+        var key = ResourceKey.create(Registries.ENTITY_TYPE, SpiritumContent.id(id));
+        return Registry.register(BuiltInRegistries.ENTITY_TYPE, key, builder.build(key));
     }
 
     public static final EntityType<LeechDemonEntity> LEECH =
             register(
                     "leech_demon",
-                    EntityType.Builder.create(LeechDemonEntity::new, SpawnGroup.CREATURE)
-                            .dimensions(.45f, .45f)
-                            .maxTrackingRange(8));
+                    EntityType.Builder.of(LeechDemonEntity::new, MobCategory.CREATURE)
+                            .sized(.45f, .45f)
+                            .clientTrackingRange(8));
     public static final EntityType<ImpDemonEntity> IMP =
             register(
                     "imp_demon",
-                    EntityType.Builder.create(ImpDemonEntity::new, SpawnGroup.CREATURE)
-                            .dimensions(.45f, .65f)
-                            .maxTrackingRange(8));
+                    EntityType.Builder.of(ImpDemonEntity::new, MobCategory.CREATURE)
+                            .sized(.45f, .65f)
+                            .clientTrackingRange(8));
     public static final EntityType<LemureDemonEntity> LEMURE =
             register(
                     "lemure_demon",
-                    EntityType.Builder.create(LemureDemonEntity::new, SpawnGroup.CREATURE)
-                            .dimensions(.45f, .65f)
-                            .maxTrackingRange(8));
+                    EntityType.Builder.of(LemureDemonEntity::new, MobCategory.CREATURE)
+                            .sized(.45f, .65f)
+                            .clientTrackingRange(8));
     public static final EntityType<SpiritEnergyEntity> SPIRIT_ENERGY =
             register(
                     "spirit_energy",
-                    EntityType.Builder.<SpiritEnergyEntity>create(
-                                    SpiritEnergyEntity::new, SpawnGroup.MISC)
-                            .dimensions(.25f, .25f)
-                            .maxTrackingRange(6));
+                    EntityType.Builder.<SpiritEnergyEntity>of(
+                                    SpiritEnergyEntity::new, MobCategory.MISC)
+                            .sized(.25f, .25f)
+                            .clientTrackingRange(6));
 
     public static void initialize() {
         FabricDefaultAttributeRegistry.register(SINGING_ROD, SingingRodEntity.attributes());

@@ -1,27 +1,27 @@
 package net.dark.spiritum.magic.alchemy;
 
 import net.dark.spiritum.registry.SpiritumRegistries;
-import net.minecraft.component.type.PotionContentsComponent;
-import net.minecraft.fluid.Fluid;
-import net.minecraft.fluid.Fluids;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.potion.Potion;
-import net.minecraft.potion.Potions;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.entry.RegistryEntry;
-
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.Potion;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.Fluids;
 import java.util.Optional;
 
 public class LiquidPotion extends VatLiquid {
 
     private final Potion potion;
 
-    private final RegistryEntry.Reference<Fluid> registryEntry = SpiritumRegistries.VAT_LIQUID.createEntry(this);
+    private final Holder.Reference<Fluid> registryEntry = SpiritumRegistries.VAT_LIQUID.createIntrusiveHolder(this);
 
     public LiquidPotion(Potion potion) {
-        super(ItemStack.EMPTY.getItem());
+        super(ItemStack.EMPTY.getItem(), Fluid.Properties.of());
         this.potion = potion;
     }
 
@@ -30,33 +30,33 @@ public class LiquidPotion extends VatLiquid {
     }
 
     @Override
-    public RegistryEntry.Reference<Fluid> getRegistryEntry() {
+    public Holder.Reference<Fluid> builtInRegistryHolder() {
         return registryEntry;
     }
 
     @Override
-    public Item getBucketItem() {
-        return Items.AIR;
+    public ResourceKey<Item> getBucket() {
+        return Items.AIR.builtInRegistryHolder().key();
     }
 
     @Override
     public ItemStack getPotionStack() {
-        return PotionContentsComponent.createStack(Items.POTION, Optional.ofNullable(LiquidPotion.ofFluid(this)).orElse(Potions.WATER));
+        return PotionContents.createItemStack(Items.POTION, Optional.ofNullable(LiquidPotion.ofFluid(this)).orElse(Potions.WATER));
     }
 
     public Potion getPotion() {
         return potion;
     }
 
-    public static Fluid ofPotion(RegistryEntry<Potion> potion) {
+    public static Fluid ofPotion(Holder<Potion> potion) {
         if (potion == Potions.WATER)
             return Fluids.WATER;
-        return SpiritumRegistries.VAT_LIQUID.get(Registries.POTION.getId(potion.value()));
+        return SpiritumRegistries.VAT_LIQUID.getValue(BuiltInRegistries.POTION.getKey(potion.value()));
     }
 
-    public static RegistryEntry<Potion> ofFluid(Fluid fluid) {
+    public static Holder<Potion> ofFluid(Fluid fluid) {
         if (fluid == Fluids.WATER)
             return Potions.WATER;
-        return fluid instanceof LiquidPotion potionLiquid ? Registries.POTION.getEntry(potionLiquid.potion) : null;
+        return fluid instanceof LiquidPotion potionLiquid ? BuiltInRegistries.POTION.wrapAsHolder(potionLiquid.potion) : null;
     }
 }

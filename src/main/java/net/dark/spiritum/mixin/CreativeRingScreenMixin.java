@@ -1,11 +1,13 @@
 package net.dark.spiritum.mixin;
 
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ingame.CreativeInventoryScreen;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.client.renderer.pipeline.variant.GuiRenderPipelineVariant;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -13,20 +15,20 @@ import org.spongepowered.asm.mixin.injection.ModifyArgs;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
-@Mixin(CreativeInventoryScreen.class)
-public abstract class CreativeRingScreenMixin extends HandledScreen<ScreenHandler> {
+@Mixin(CreativeModeInventoryScreen.class)
+public abstract class CreativeRingScreenMixin extends AbstractContainerScreen<AbstractContainerMenu> {
     protected CreativeRingScreenMixin(
-            ScreenHandler handler, PlayerInventory inventory, Text title) {
+            AbstractContainerMenu handler, Inventory inventory, Component title) {
         super(handler, inventory, title);
     }
 
     @ModifyArgs(
-            method = "setSelectedTab",
+            method = "showTab",
             at =
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/gui/screen/ingame/CreativeInventoryScreen$CreativeSlot;<init>(Lnet/minecraft/screen/slot/Slot;III)V"))
+                                    "Lnet/minecraft/world/inventory/Slot;<init>(Lnet/minecraft/world/Container;IIILnet/minecraft/world/inventory/Slot$Section;)V"))
     private void spiritum$position(Args args) {
         if ((int) args.get(1) == 46) {
             args.set(2, 127);
@@ -34,18 +36,17 @@ public abstract class CreativeRingScreenMixin extends HandledScreen<ScreenHandle
         }
     }
 
-    @Inject(method = "drawBackground", at = @At("TAIL"))
-    private void spiritum$background(
-        DrawContext context, float delta, int mouseX, int mouseY, CallbackInfo ci) {
-        if (handler.slots.size() != 48) return;
-        int left = x + 126, top = y + 19;
+    @Inject(method = "extractBackground", at = @At("TAIL"))
+    private void spiritum$background(GuiGraphicsExtractor context, CallbackInfo ci) {
+        if (menu.slots.size() != 48) return;
+        int left = leftPos + 126, top = topPos + 19;
         context.fill(left, top, left + 18, top + 18, 0xFF373737);
         context.fill(left + 1, top + 1, left + 18, top + 18, 0xFFFFFFFF);
         context.fill(left + 1, top + 1, left + 17, top + 17, 0xFF8B8B8B);
-        if (!handler.slots.get(46).hasStack())
-            context.drawTexture(
-                net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED,
-                net.minecraft.util.Identifier.of("spiritum", "textures/item/ring_icon.png"),
+        if (!menu.slots.get(46).hasItem())
+            context.blit(
+                GuiPipeline.of(GuiRenderPipelineVariant.TEXTURED),
+                net.minecraft.resources.Identifier.fromNamespaceAndPath("spiritum", "textures/item/ring_icon.png"),
                 left + 1,
                 top + 1,
                 0,

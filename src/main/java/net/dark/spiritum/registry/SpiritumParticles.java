@@ -1,10 +1,9 @@
 package net.dark.spiritum.registry;
 
 import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
-import net.minecraft.particle.SimpleParticleType;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-
+import net.minecraft.core.Registry;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.core.registries.BuiltInRegistries;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,7 +31,7 @@ public final class SpiritumParticles {
 
     private static SimpleParticleType register(String name) {
         return Registry.register(
-                Registries.PARTICLE_TYPE, SpiritumContent.id(name), FabricParticleTypes.simple());
+                BuiltInRegistries.PARTICLE_TYPE, SpiritumContent.id(name), FabricParticleTypes.simple());
     }
 
     public static SimpleParticleType sigil(String ritual) {

@@ -18,8 +18,10 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.component.SwingAnimation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -28,17 +30,17 @@ public class Spiritum implements ModInitializer {
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
     public static Identifier id(String path) {
-        return Identifier.of(MOD_ID,path);
+        return Identifier.fromNamespaceAndPath(MOD_ID,path);
     }
 
     @Override
     public void onInitialize() {
-        PayloadTypeRegistry.playS2C()
+        PayloadTypeRegistry.clientboundPlay()
                 .register(
                     TunedBladeTargetPayload.ID,
                     TunedBladeTargetPayload.CODEC
                 );
-        PayloadTypeRegistry.playC2S()
+        PayloadTypeRegistry.serverboundPlay()
                 .register(
                     SelectedHexingSlotPayload.ID,
                     SelectedHexingSlotPayload.CODEC
@@ -46,7 +48,7 @@ public class Spiritum implements ModInitializer {
         ServerPlayNetworking.registerGlobalReceiver(
             SelectedHexingSlotPayload.ID,
             (payload, context) -> {
-                if (context.player().getEntityWorld().getBlockEntity(payload.pos()) instanceof HexingTableBlockEntity hexingTable) {
+                if (context.player().level().getBlockEntity(payload.pos()) instanceof HexingTableBlockEntity hexingTable) {
                     hexingTable.select(payload.slot());
                 }
             });
@@ -69,20 +71,20 @@ public class Spiritum implements ModInitializer {
         UseBlockCallback.EVENT.register(
                 (player, world, hand, hit) -> {
                     if (player.isSpectator()
-                            || !player.isSneaking()
-                            || player.getStackInHand(hand).isEmpty()) return ActionResult.PASS;
+                            || !player.isShiftKeyDown()
+                            || player.getItemInHand(hand).isEmpty()) return InteractionResult.PASS;
                     if (world.getBlockEntity(hit.getBlockPos()) instanceof OfferingBlockEntity)
-                        if (world.getBlockState(hit.getBlockPos()).onUseWithItem(player.getStackInHand(hand),world,player,hand,hit).isAccepted()) {
-                            player.swingHand(hand);
-                            return ActionResult.SUCCESS; // SUCCESS still sends C2S packets, unlike FAIL
+                        if (world.getBlockState(hit.getBlockPos()).useItemOn(player.getItemInHand(hand),world,player,hand,hit).consumesAction()) {
+                            player.swing(hand, SwingAnimation.DEFAULT, false);
+                            return InteractionResult.SUCCESS; // SUCCESS still sends C2S packets, unlike FAIL
                         }
-                    return ActionResult.PASS;
+                    return InteractionResult.PASS;
                 });
 
-        try {
-            new Exaldrenaline().onInitialize();
-        }catch (Exception ignored) {
-            LOGGER.info("Spiritum couldn't load something... Other features are unaffected.");
-        }
+//        try {
+//            new Exaldrenaline().onInitialize();
+//        }catch (Exception ignored) {
+//            LOGGER.info("Spiritum couldn't load something... Other features are unaffected.");
+//        }
     }
 }

@@ -8,35 +8,39 @@ import net.dark.spiritum.mixin.accessor.BucketItemAccessor;
 import net.dark.spiritum.mixin.accessor.EntityAccessor;
 import net.dark.spiritum.registry.SpiritumContent;
 import net.dark.spiritum.registry.SpiritumRegistries;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.fluid.Fluid;
-import net.minecraft.fluid.Fluids;
-import net.minecraft.item.*;
-import net.minecraft.particle.ParticleTypes;
-import net.minecraft.potion.Potions;
-import net.minecraft.recipe.RecipeEntry;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.storage.ReadView;
-import net.minecraft.storage.WriteView;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.math.random.Random;
-import net.minecraft.world.World;
-import net.minecraft.world.event.GameEvent;
-
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BucketItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemUtils;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.Optional;
 
@@ -102,26 +106,26 @@ public class VatBlockEntity extends OfferingBlockEntity {
     }
 
     public float getHeight(float tickDelta) {
-        return MathHelper.lerp(tickDelta, this.prevHeight, this.height);
+        return Mth.lerp(tickDelta, this.prevHeight, this.height);
     }
 
     public float getBoilingFactor(float tickDelta) {
-        return MathHelper.lerp(tickDelta, this.prevBoilingFactor, this.boilingFactor);
+        return Mth.lerp(tickDelta, this.prevBoilingFactor, this.boilingFactor);
     }
 
-    public ActionResult fillVat(ItemStack stack, PlayerEntity player, Hand hand) {
-        if (world == null) return ActionResult.PASS;
-        if (stack.isEmpty()) return ActionResult.PASS; // avoid liquids that have no bucket item.
-        if (fluid != Fluids.EMPTY) return ActionResult.PASS;
+    public InteractionResult fillVat(ItemStack stack, Player player, InteractionHand hand) {
+        if (level == null) return InteractionResult.PASS;
+        if (stack.isEmpty()) return InteractionResult.PASS; // avoid liquids that have no bucket item.
+        if (fluid != Fluids.EMPTY) return InteractionResult.PASS;
 
         var liquid = Fluids.EMPTY;
         if (stack.getItem() instanceof BucketItem bucketItem)
-            liquid = bucketItem.getFluid();
-        else if (SpiritumRegistries.VAT_LIQUID.stream().anyMatch(f-> stack.isOf(f.getBucketItem())))
-            liquid = SpiritumRegistries.VAT_LIQUID.stream().filter(f-> stack.isOf(f.getBucketItem())).findAny().orElse(Fluids.EMPTY);
+            liquid = bucketItem.getContent();
+        else if (SpiritumRegistries.VAT_LIQUID.stream().anyMatch(f-> stack.is(f.getBucket())))
+            liquid = SpiritumRegistries.VAT_LIQUID.stream().filter(f-> stack.is(f.getBucket())).findAny().orElse(Fluids.EMPTY);
 
         if (liquid == Fluids.EMPTY)
-            return ActionResult.PASS;
+            return InteractionResult.PASS;
 
         changed();
         boilTicks = -1;
@@ -129,73 +133,73 @@ public class VatBlockEntity extends OfferingBlockEntity {
         volume = 1000;
         fluid = liquid;
         if (fluid == Fluids.WATER)
-            InteractionEffects.splash(world, pos);
+            InteractionEffects.splash(level, worldPosition);
         if (stack.getItem() instanceof BucketItem bucketItem)
-            ((BucketItemAccessor) bucketItem).spiritum$playEmptyingSound(player, world, pos);
+            ((BucketItemAccessor) bucketItem).spiritum$playEmptyingSound(player, level, worldPosition);
         else
-            ((BucketItemAccessor)Items.WATER_BUCKET).spiritum$playEmptyingSound(player,world,pos);
+            ((BucketItemAccessor)Items.WATER_BUCKET).spiritum$playEmptyingSound(player,level,worldPosition);
 
         color = calculateColor();
         checkValidRecipe();
 
         if (player != null)
-            player.setStackInHand(
-                hand, ItemUsage.exchangeStack(stack, player, Items.BUCKET.getDefaultStack()));
+            player.setItemInHand(
+                hand, ItemUtils.createFilledResult(stack, player, Items.BUCKET.getDefaultInstance()));
 
-        return ActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 
-    public ActionResult incrementVat(ItemStack stack, PlayerEntity player, Hand hand) { // when a potion is used
-        if (world == null) return ActionResult.PASS;
-        if (stack.get(DataComponentTypes.POTION_CONTENTS) == null) return ActionResult.PASS;
-        if (LiquidPotion.ofFluid(fluid) != null && !stack.get(DataComponentTypes.POTION_CONTENTS).matches(LiquidPotion.ofFluid(fluid))) return ActionResult.PASS;
-        if (volume+333.33f > 1000) return ActionResult.PASS;
+    public InteractionResult incrementVat(ItemStack stack, Player player, InteractionHand hand) { // when a potion is used
+        if (level == null) return InteractionResult.PASS;
+        if (stack.get(DataComponents.POTION_CONTENTS) == null) return InteractionResult.PASS;
+        if (LiquidPotion.ofFluid(fluid) != null && !stack.get(DataComponents.POTION_CONTENTS).is(LiquidPotion.ofFluid(fluid))) return InteractionResult.PASS;
+        if (volume+333.33f > 1000) return InteractionResult.PASS;
         volume+=333.33f;
         prevFluid = fluid;
-        fluid = LiquidPotion.ofPotion(stack.get(DataComponentTypes.POTION_CONTENTS).potion().orElse(Potions.WATER));
+        fluid = LiquidPotion.ofPotion(stack.get(DataComponents.POTION_CONTENTS).potion().orElse(Potions.WATER));
         color = calculateColor();
-        world.playSoundAtBlockCenterClient(pos,SoundEvents.ITEM_BOTTLE_EMPTY,SoundCategory.BLOCKS,1f,1f,true);
-        world.emitGameEvent(null, GameEvent.FLUID_PICKUP, pos);
+        level.playLocalSound(worldPosition,SoundEvents.BOTTLE_EMPTY,SoundSource.BLOCKS,1f,1f,true);
+        level.gameEvent(null, GameEvent.FLUID_PICKUP, worldPosition);
         if (player != null)
-            player.setStackInHand(
-                hand, ItemUsage.exchangeStack(stack, player, Items.GLASS_BOTTLE.getDefaultStack()));
+            player.setItemInHand(
+                hand, ItemUtils.createFilledResult(stack, player, Items.GLASS_BOTTLE.getDefaultInstance()));
         changed();
-        return ActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 
-    public ActionResult decrementVat(ItemStack stack, PlayerEntity player, Hand hand) { // when a glass bottle is used
-        if (world == null) return ActionResult.PASS;
-        if (!(fluid instanceof VatLiquid vatLiquid)) return ActionResult.PASS;
-        if (volume < 333.33f) return ActionResult.PASS;
+    public InteractionResult decrementVat(ItemStack stack, Player player, InteractionHand hand) { // when a glass bottle is used
+        if (level == null) return InteractionResult.PASS;
+        if (!(fluid instanceof VatLiquid vatLiquid)) return InteractionResult.PASS;
+        if (volume < 333.33f) return InteractionResult.PASS;
         volume-=333.33f;
-        world.playSoundAtBlockCenterClient(pos,SoundEvents.ITEM_BOTTLE_FILL,SoundCategory.BLOCKS,1f,1f,true);
-        world.emitGameEvent(null, GameEvent.FLUID_PICKUP, pos);
+        level.playLocalSound(worldPosition,SoundEvents.BOTTLE_FILL,SoundSource.BLOCKS,1f,1f,true);
+        level.gameEvent(null, GameEvent.FLUID_PICKUP, worldPosition);
         if (player != null)
-            player.setStackInHand(
-                hand, ItemUsage.exchangeStack(stack, player,
+            player.setItemInHand(
+                hand, ItemUtils.createFilledResult(stack, player,
                     vatLiquid.getPotionStack()
                 )
             );
         if (volume <= 0.1)
             emptyVat();
         changed();
-        return ActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 
-    public ActionResult emptyVat(ItemStack stack, PlayerEntity player, Hand hand) {
-        if (world == null) return ActionResult.PASS;
-        if (fluid == Fluids.EMPTY) return ActionResult.PASS;
-        if (Math.round(volume) != 1000) return ActionResult.PASS;
-        if (fluid.getBucketItem().getDefaultStack().isEmpty()) return ActionResult.PASS;
+    public InteractionResult emptyVat(ItemStack stack, Player player, InteractionHand hand) {
+        if (level == null) return InteractionResult.PASS;
+        if (fluid == Fluids.EMPTY) return InteractionResult.PASS;
+        if (Math.round(volume) != 1000) return InteractionResult.PASS;
+        if (fluid.defaultFluidState().isEmpty()) return InteractionResult.PASS;
 
         emptyVat();
-        if (prevFluid.getBucketFillSound().isPresent())
-            world.playSoundAtBlockCenterClient(pos,prevFluid.getBucketFillSound().get(),SoundCategory.BLOCKS,1f,1f,true);
-        world.emitGameEvent(null, GameEvent.FLUID_PICKUP, pos);
+        if (prevFluid.getPickupSound().isPresent())
+            level.playLocalSound(worldPosition,prevFluid.getPickupSound().get(),SoundSource.BLOCKS,1f,1f,true);
+        level.gameEvent(null, GameEvent.FLUID_PICKUP, worldPosition);
         if (player != null)
-            player.setStackInHand(
-                hand, ItemUsage.exchangeStack(stack, player, prevFluid.getBucketItem().getDefaultStack()));
-        return ActionResult.SUCCESS;
+            player.setItemInHand(
+                hand, ItemUtils.createFilledResult(stack, player, new ItemStack(BuiltInRegistries.ITEM.getValue(prevFluid.getBucket()))));
+        return InteractionResult.SUCCESS;
     }
 
     private void emptyVat() {
@@ -207,19 +211,19 @@ public class VatBlockEntity extends OfferingBlockEntity {
         dropAll();
     }
 
-    public void insert(ItemStack stack, PlayerEntity player) {
+    public void insert(ItemStack stack, Player player) {
         if (!canInsert(stack)) return;
-        if (world == null) return;
-        int amount = player == null || player.isSneaking() ? stack.getCount() : 1;
+        if (level == null) return;
+        int amount = player == null || player.isShiftKeyDown() ? stack.getCount() : 1;
         add(stack.copyWithCount(amount));
-        if (player != null && !player.isCreative()) stack.decrement(amount);
-        InteractionEffects.offering(world, pos);
+        if (player != null && !player.isCreative()) stack.shrink(amount);
+        InteractionEffects.offering(level, worldPosition);
         checkValidRecipe();
-        world.playSound(
+        level.playSound(
             null,
-            pos,
-            SoundEvents.ENTITY_GENERIC_SPLASH,
-            SoundCategory.BLOCKS,
+            worldPosition,
+            SoundEvents.GENERIC_SPLASH,
+            SoundSource.BLOCKS,
             0.25f,
             0.8f
         );
@@ -231,13 +235,13 @@ public class VatBlockEntity extends OfferingBlockEntity {
         if (Math.round(volume) != 1000) return;
 
         var recipes =
-            getWorld() instanceof ServerWorld server ?
-            server.getRecipeManager().getAllOfType(AlchemyRecipe.TYPE) :
-            getWorld() instanceof ClientWorld client ?
-            client.getRecipeManager().getSynchronizedRecipes().getAllOfType(AlchemyRecipe.TYPE) :
-            new ArrayList<RecipeEntry<AlchemyRecipe>>();
+            getLevel() instanceof ServerLevel server ?
+            server.recipeAccess().getAllOfType(AlchemyRecipe.TYPE) :
+            getLevel() instanceof ClientLevel client ?
+            client.recipeAccess().getSynchronizedRecipes().getAllOfType(AlchemyRecipe.TYPE) :
+            new ArrayList<RecipeHolder<AlchemyRecipe>>();
 
-        for (RecipeEntry<AlchemyRecipe> entry : recipes) {
+        for (RecipeHolder<AlchemyRecipe> entry : recipes) {
             if (entry.value().matches(offerings) && entry.value().fluid() == fluid)
                 boilTicks = maxBoilTicks = entry.value().duration();
         }
@@ -245,15 +249,15 @@ public class VatBlockEntity extends OfferingBlockEntity {
 
     @SuppressWarnings("BooleanMethodIsAlwaysInverted")
     public boolean canInsert(ItemStack stack) {
-        if (world instanceof ServerWorld server) {
-            var recipes = server.getRecipeManager().getAllOfType(AlchemyRecipe.TYPE);
+        if (level instanceof ServerLevel server) {
+            var recipes = server.recipeAccess().getAllOfType(AlchemyRecipe.TYPE);
 
             return recipes.stream().filter(recipe -> recipe.value().fluid() == getFluid())
                 .anyMatch(r -> r.value().inputs().stream()
                     .anyMatch(input -> input.ingredient().test(stack)));
         }
-        if (world instanceof ClientWorld client) {
-            var recipes = client.getRecipeManager().getSynchronizedRecipes().getAllOfType(AlchemyRecipe.TYPE);
+        if (level instanceof ClientLevel client) {
+            var recipes = client.recipeAccess().getSynchronizedRecipes().getAllOfType(AlchemyRecipe.TYPE);
 
             return recipes.stream().filter(recipe -> recipe.value().fluid() == getFluid())
                 .anyMatch(r -> r.value().inputs().stream()
@@ -262,13 +266,13 @@ public class VatBlockEntity extends OfferingBlockEntity {
         return false;
     }
 
-    public static void tickClient(World world, BlockPos pos, BlockState state, VatBlockEntity vat) {
+    public static void tickClient(Level world, BlockPos pos, BlockState state, VatBlockEntity vat) {
         vat.prevHeight = vat.height;
 
         if (vat.fluid != Fluids.EMPTY)
-            vat.height = MathHelper.lerp(0.25f,vat.height,vat.volume/1000);
+            vat.height = Mth.lerp(0.25f,vat.height,vat.volume/1000);
         else
-            vat.height = MathHelper.lerp(0.5f,vat.height,0f);
+            vat.height = Mth.lerp(0.5f,vat.height,0f);
         if (vat.height < 1E-5)
             vat.height = 0f;
 
@@ -279,12 +283,12 @@ public class VatBlockEntity extends OfferingBlockEntity {
 
         if (vat.boilTicks>0) vat.boilTicks--;
 
-        vat.boilingFactor = Math.max(1E-4f,MathHelper.lerp(0.5f,vat.boilingFactor,vat.boilTicks == -1 ? 1 : vat.boilTicks/(float)vat.maxBoilTicks));
+        vat.boilingFactor = Math.max(1E-4f,Mth.lerp(0.5f,vat.boilingFactor,vat.boilTicks == -1 ? 1 : vat.boilTicks/(float)vat.maxBoilTicks));
 
         if (vat.fluid != Fluids.EMPTY) {
-            Random random = world.getRandom();
-            if (world.getTime() % 20 == 0) {
-                world.addParticleClient(
+            RandomSource random = world.getRandom();
+            if (world.getGameTime() % 20 == 0) {
+                world.addParticle(
                     ParticleTypes.CAMPFIRE_COSY_SMOKE,
                     pos.getX() + 0.5 + random.nextDouble() / 3.0 * (random.nextBoolean() ? 1 : -1),
                     pos.getY() + random.nextDouble(),
@@ -295,8 +299,8 @@ public class VatBlockEntity extends OfferingBlockEntity {
                 );
             }
 
-            if (world.getTime() % Math.max(1,Math.round(5L * vat.boilingFactor)) == 0 && LiquidPotion.ofFluid(vat.fluid) != null) {
-                world.addParticleClient(
+            if (world.getGameTime() % Math.max(1,Math.round(5L * vat.boilingFactor)) == 0 && LiquidPotion.ofFluid(vat.fluid) != null) {
+                world.addParticle(
                     ParticleTypes.BUBBLE_POP,
                     pos.getX() + 0.5 + random.nextDouble() / 3.0 * (random.nextBoolean() ? 1 : -1),
                     pos.getY() + 0.4 + (0.4 * vat.height),
@@ -305,23 +309,23 @@ public class VatBlockEntity extends OfferingBlockEntity {
                     .05,
                     0
                 );
-                world.playSoundAtBlockCenterClient(
+                world.playLocalSound(
                     pos,
-                    SoundEvents.UI_HUD_BUBBLE_POP,
-                    SoundCategory.BLOCKS,
+                    SoundEvents.BUBBLE_COLUMN_BUBBLE_POP,
+                    SoundSource.BLOCKS,
                     Math.min(1f,.3f/vat.boilingFactor),
-                    Math.max(.5f,MathHelper.sqrt(vat.boilingFactor)),
+                    Math.max(.5f,Mth.sqrt(vat.boilingFactor)),
                     true
                 );
             }
         }
     }
 
-    public static void tickServer(World world, BlockPos pos, BlockState state, VatBlockEntity vat) {
+    public static void tickServer(Level world, BlockPos pos, BlockState state, VatBlockEntity vat) {
         if (vat.fluid == Fluids.EMPTY) return;
-        ServerWorld server = (ServerWorld) world;
-        Box opening =
-                new Box(
+        ServerLevel server = (ServerLevel) world;
+        AABB opening =
+                new AABB(
                         pos.getX() + .12,
                         pos.getY() + .25,
                         pos.getZ() + .12,
@@ -330,29 +334,29 @@ public class VatBlockEntity extends OfferingBlockEntity {
                         pos.getZ() + .88);
 
         for (Entity entity :
-                world.getEntitiesByClass(
+                world.getEntitiesOfClass(
                         Entity.class, opening, Entity::isAlive)) {
             // Accept only ingredients of at least one known recipe; accidental tools are safe.
-            if (entity instanceof ItemEntity itemEntity && !itemEntity.getStack().isEmpty()){
-                ItemStack stack = itemEntity.getStack();
+            if (entity instanceof ItemEntity itemEntity && !itemEntity.getItem().isEmpty()){
+                ItemStack stack = itemEntity.getItem();
                 if (!vat.canInsert(stack)) continue;
                 vat.insert(stack.copy(), null);
                 entity.discard();
             }
             if (vat.fluid != Fluids.EMPTY && !entity.isRemoved()) {
-                vat.fluid.getDefaultState().onEntityCollision(world,pos,entity,((EntityAccessor)entity).spiritum$getCollisionHandler());
-                ((EntityAccessor)entity).spiritum$getCollisionHandler().runCallbacks(entity);
+                vat.fluid.defaultFluidState().entityInside(world,pos,entity,((EntityAccessor)entity).spiritum$getCollisionHandler());
+                ((EntityAccessor)entity).spiritum$getCollisionHandler().applyAndClear(entity);
             }
         }
         if (vat.getBoilTicks() == -1)
             return;
 
         if (vat.boilTicks == 0) { // craft is finished
-            var recipes = server.getRecipeManager().getAllOfType(AlchemyRecipe.TYPE);
+            var recipes = server.recipeAccess().getAllOfType(AlchemyRecipe.TYPE);
             for (var entry : recipes) {
                 if (entry.value().matches(vat.offerings) && entry.value().fluid() == vat.fluid) {
                     entry.value().consume(vat.offerings);
-                    InteractionEffects.magic(world, Vec3d.ofCenter(pos).add(0, .5, 0), true);
+                    InteractionEffects.magic(world, Vec3.atCenterOf(pos).add(0, .5, 0), true);
                     vat.emptyVat();
                     var result = entry.value().result();
                     if (result.left().isPresent()){
@@ -363,22 +367,22 @@ public class VatBlockEntity extends OfferingBlockEntity {
                                 pos.getY() + .65,
                                 pos.getZ() + .5,
                                 result.left().get());
-                        itemEntity.setVelocity(0, .16, 0);
-                        world.spawnEntity(itemEntity);
+                        itemEntity.setDeltaMovement(0, .16, 0);
+                        world.addFreshEntity(itemEntity);
                     }
                     if (result.right().isPresent()){
                         vat.volume = 1000;
                         vat.fluid = result.right().get();
                     }
                     for (ItemStack byproduct : entry.value().byproducts())
-                        world.spawnEntity(
+                        world.addFreshEntity(
                             new ItemEntity(
                                 world,
                                 pos.getX() + .5,
                                 pos.getY() + 1,
                                 pos.getZ() + .5,
                                 byproduct.copy()));
-                    server.spawnParticles(
+                    server.sendParticles(
                         ParticleTypes.ENCHANT,
                         pos.getX() + .5,
                         pos.getY() + 1,
@@ -392,8 +396,8 @@ public class VatBlockEntity extends OfferingBlockEntity {
                     world.playSound(
                         null,
                         pos,
-                        SoundEvents.BLOCK_BREWING_STAND_BREW,
-                        SoundCategory.BLOCKS,
+                        SoundEvents.BREWING_STAND_BREW,
+                        SoundSource.BLOCKS,
                         1,
                         1
                     );
@@ -405,23 +409,23 @@ public class VatBlockEntity extends OfferingBlockEntity {
     }
 
     @Override
-    protected void readData(ReadView view) {
-        super.readData(view);
-        boilTicks = view.getInt("BoilTicks", -1);
-        volume = view.getFloat("Volume", 0);
-        fluid = Optional.of(SpiritumRegistries.VAT_LIQUID.get(Identifier.tryParse(view.getString("Fluid","")))).orElse(Fluids.EMPTY);
-        prevFluid = Optional.of(SpiritumRegistries.VAT_LIQUID.get(Identifier.tryParse(view.getString("PrevFluid","")))).orElse(fluid);
-        color = view.getInt("Color",-1);
-        if (world != null && world.isClient()) world.updateListeners(pos, getCachedState(), getCachedState(), Block.NOTIFY_LISTENERS);
+    protected void loadAdditional(ValueInput view) {
+        super.loadAdditional(view);
+        boilTicks = view.getIntOr("BoilTicks", -1);
+        volume = view.getFloatOr("Volume", 0);
+        fluid = Optional.of(SpiritumRegistries.VAT_LIQUID.getValue(Identifier.tryParse(view.getStringOr("Fluid","")))).orElse(Fluids.EMPTY);
+        prevFluid = Optional.of(SpiritumRegistries.VAT_LIQUID.getValue(Identifier.tryParse(view.getStringOr("PrevFluid","")))).orElse(fluid);
+        color = view.getIntOr("Color",-1);
+        if (level != null && level.isClientSide()) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
     }
 
     @Override
-    protected void writeData(WriteView view) {
-        super.writeData(view);
+    protected void saveAdditional(ValueOutput view) {
+        super.saveAdditional(view);
         view.putInt("BoilTicks", boilTicks);
         view.putInt("Color", color);
         view.putFloat("Volume", volume);
-        view.putString("Fluid", SpiritumRegistries.VAT_LIQUID.getId(fluid).toString());
-        view.putString("PrevFluid", SpiritumRegistries.VAT_LIQUID.getId(prevFluid).toString());
+        view.putString("Fluid", SpiritumRegistries.VAT_LIQUID.getKey(fluid).toString());
+        view.putString("PrevFluid", SpiritumRegistries.VAT_LIQUID.getKey(prevFluid).toString());
     }
 }

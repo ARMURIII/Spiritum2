@@ -6,7 +6,6 @@
   "mixins": [
     "CreativeRingPacketMixin",
     "DispenserBlockMixin",
-    "DropperBlockMixin",
     "EnchantmentHelperMixin",
     "FluidVariantAttributesMixin",
     "ItemGroupEntriesMixin",
@@ -20,16 +19,9 @@
     "ServerPlayerRingMixin",
     "SimpleRegistryMixin",
     "accessor.BucketItemAccessor",
-    "accessor.EntityAccessor",
-    "emi_.EmiTagKeyMixin",
-    "emi_.EmiUtilMixin",
-    "emi_.FluidEmiStackMixin",
-    "emi_.FluidEmiStackSerializerMixin",
-    "emi_.JemiPluginMixin",
-    "emi_.JemiTextWidgetMixin"
+    "accessor.EntityAccessor"
   ],
   "client": [
-    "BasicItemModelMixin",
     "CreativeRingScreenMixin",
     "FluidVariantRenderingMixin",
     "HeldItemRendererMixin",

@@ -1,33 +1,34 @@
 package net.dark.spiritum.item;
 
 import net.dark.spiritum.registry.SpiritumEntities;
-import net.minecraft.entity.SpawnReason;
-import net.minecraft.item.*;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.ActionResult;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.context.UseOnContext;
 
 public class SentinelItem extends Item {
-    public SentinelItem(Settings settings) {
+    public SentinelItem(Properties settings) {
         super(settings);
     }
 
     @Override
-    public ActionResult useOnBlock(ItemUsageContext context) {
-        if (!(context.getWorld() instanceof ServerWorld world)) return ActionResult.SUCCESS;
-        var sentinel = SpiritumEntities.SENTINEL.create(world, SpawnReason.TRIGGERED);
-        if (sentinel == null) return ActionResult.FAIL;
-        var pos = context.getBlockPos().offset(context.getSide());
-        sentinel.refreshPositionAndAngles(
+    public InteractionResult useOn(UseOnContext context) {
+        if (!(context.getLevel() instanceof ServerLevel world)) return InteractionResult.SUCCESS;
+        var sentinel = SpiritumEntities.SENTINEL.create(world, EntitySpawnReason.TRIGGERED);
+        if (sentinel == null) return InteractionResult.FAIL;
+        var pos = context.getClickedPos().relative(context.getClickedFace());
+        sentinel.snapTo(
                 pos.getX() + .5,
                 pos.getY(),
                 pos.getZ() + .5,
-                context.getPlayer() == null ? 0 : context.getPlayer().getYaw()+180,
+                context.getPlayer() == null ? 0 : context.getPlayer().getYRot()+180,
                 0);
-        sentinel.setHome(sentinel.getEntityPos(), sentinel.getYaw());
-        if (!world.isSpaceEmpty(sentinel, sentinel.getBoundingBox())
-                || !world.spawnEntity(sentinel)) return ActionResult.FAIL;
+        sentinel.setHome(sentinel.position(), sentinel.getYRot());
+        if (!world.noCollision(sentinel, sentinel.getBoundingBox())
+                || !world.addFreshEntity(sentinel)) return InteractionResult.FAIL;
         if (context.getPlayer() == null || !context.getPlayer().isCreative())
-            context.getStack().decrement(1);
-        return ActionResult.SUCCESS;
+            context.getItemInHand().shrink(1);
+        return InteractionResult.SUCCESS;
     }
 }

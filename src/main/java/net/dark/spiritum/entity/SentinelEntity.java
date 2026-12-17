@@ -2,40 +2,40 @@ package net.dark.spiritum.entity;
 
 import net.dark.spiritum.magic.ritual.fixed.Vigilance;
 import net.dark.spiritum.registry.SpiritumContent;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.attribute.DefaultAttributeContainer;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.data.DataTracker;
-import net.minecraft.entity.data.TrackedData;
-import net.minecraft.entity.data.TrackedDataHandlerRegistry;
-import net.minecraft.entity.mob.PathAwareEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.storage.ReadView;
-import net.minecraft.storage.WriteView;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
-
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Mth;
+import net.minecraft.util.Prediction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.Vec3;
 import java.util.UUID;
 
-public class SentinelEntity extends PathAwareEntity {
-    private static final TrackedData<Integer> ATTACK =
-            DataTracker.registerData(SentinelEntity.class, TrackedDataHandlerRegistry.INTEGER);
-    private static final TrackedData<Boolean> ACTIVE =
-            DataTracker.registerData(SentinelEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
-    private static final TrackedData<Integer> ATTACK_TICKS =
-            DataTracker.registerData(SentinelEntity.class, TrackedDataHandlerRegistry.INTEGER);
+public class SentinelEntity extends PathfinderMob {
+    private static final EntityDataAccessor<Integer> ATTACK =
+            SynchedEntityData.defineId(SentinelEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> ACTIVE =
+            SynchedEntityData.defineId(SentinelEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> ATTACK_TICKS =
+            SynchedEntityData.defineId(SentinelEntity.class, EntityDataSerializers.INT);
     private int cooldown, attackTicks;
     private boolean thrustHit;
     private UUID defendedPlayer;
-    private Vec3d thrustDirection = Vec3d.ZERO;
-    private Vec3d home;
+    private Vec3 thrustDirection = Vec3.ZERO;
+    private Vec3 home;
     private float homeYaw;
     private static final double THRUST_SPEED = 1.55 * 1.5;
     public static final int SLASH_DURATION = 13;
@@ -44,182 +44,182 @@ public class SentinelEntity extends PathAwareEntity {
     private static final int THRUST_START = 13;
     private static final int THRUST_END = 20;
 
-    public SentinelEntity(EntityType<? extends SentinelEntity> type, World world) {
+    public SentinelEntity(EntityType<? extends SentinelEntity> type, Level world) {
         super(type, world);
-        setPersistent();
+        setPersistenceRequired();
     }
 
-    public static DefaultAttributeContainer.Builder attributes() {
+    public static AttributeSupplier.Builder attributes() {
         return createMobAttributes()
-                .add(EntityAttributes.MAX_HEALTH, 40)
-                .add(EntityAttributes.ARMOR, 20)
-                .add(EntityAttributes.ARMOR_TOUGHNESS, 12)
-                .add(EntityAttributes.ATTACK_DAMAGE, 12)
-                .add(EntityAttributes.MOVEMENT_SPEED, .20)
-                .add(EntityAttributes.FOLLOW_RANGE, 50)
-                .add(EntityAttributes.KNOCKBACK_RESISTANCE, .5);
+                .add(Attributes.MAX_HEALTH, 40)
+                .add(Attributes.ARMOR, 20)
+                .add(Attributes.ARMOR_TOUGHNESS, 12)
+                .add(Attributes.ATTACK_DAMAGE, 12)
+                .add(Attributes.MOVEMENT_SPEED, .20)
+                .add(Attributes.FOLLOW_RANGE, 50)
+                .add(Attributes.KNOCKBACK_RESISTANCE, .5);
     }
 
     @Override
-    protected void initDataTracker(DataTracker.Builder builder) {
-        super.initDataTracker(builder);
-        builder.add(ATTACK, 0);
-        builder.add(ACTIVE, false);
-        builder.add(ATTACK_TICKS, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(ATTACK, 0);
+        builder.define(ACTIVE, false);
+        builder.define(ATTACK_TICKS, 0);
     }
 
     public boolean isAwake() {
-        return dataTracker.get(ACTIVE);
+        return entityData.get(ACTIVE);
     }
 
     public int attackPose() {
-        return dataTracker.get(ATTACK);
+        return entityData.get(ATTACK);
     }
 
     public int attackRemaining() {
-        return dataTracker.get(ATTACK_TICKS);
+        return entityData.get(ATTACK_TICKS);
     }
 
     public void defend(LivingEntity attacker, UUID player) {
         if (Vigilance.permits(this, attacker, player)) {
             defendedPlayer = player;
             setTarget(attacker);
-            dataTracker.set(ACTIVE, true);
+            entityData.set(ACTIVE, true);
         }
     }
 
-    public void setHome(Vec3d position, float yaw) {
+    public void setHome(Vec3 position, float yaw) {
         home = position;
         homeYaw = yaw;
-        setYaw(yaw);
-        setBodyYaw(yaw);
-        setHeadYaw(yaw);
+        setYRot(yaw);
+        setYBodyRot(yaw);
+        setYHeadRot(yaw);
     }
 
     @Override
-    protected ActionResult interactMob(PlayerEntity player, Hand hand) {
-        if (player.isSneaking() && !player.isSpectator() && !isRemoved()) {
-            if (!getEntityWorld().isClient()) {
-                if (Vigilance.permits(this, null, player.getUuid())) {
-                    player.getInventory().offerOrDrop(new ItemStack(SpiritumContent.SENTINEL));
+    protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if (player.isShiftKeyDown() && !player.isSpectator() && !isRemoved()) {
+            if (!level().isClientSide()) {
+                if (Vigilance.permits(this, null, player.getUUID())) {
+                    player.getInventory().placeItemBackInInventory(new ItemStack(SpiritumContent.SENTINEL), Prediction.PREDICTED);
                     discard();
-                } else if (Vigilance.active(this.getEntityWorld(), this.getBlockPos()) == null) {
-                    player.getInventory().offerOrDrop(new ItemStack(SpiritumContent.SENTINEL));
+                } else if (Vigilance.active(this.level(), this.blockPosition()) == null) {
+                    player.getInventory().placeItemBackInInventory(new ItemStack(SpiritumContent.SENTINEL), Prediction.PREDICTED);
                     discard();
 
                 }
             }
-            return ActionResult.SUCCESS;
+            return InteractionResult.SUCCESS;
         }
-        return super.interactMob(player, hand);
+        return super.mobInteract(player, hand);
     }
 
     private void returnHome() {
-        if (getEntityPos().squaredDistanceTo(home) > .04) {
-            dataTracker.set(ACTIVE, true);
-            if (getEntityPos().squaredDistanceTo(home) <= 1) {
+        if (position().distanceToSqr(home) > .04) {
+            entityData.set(ACTIVE, true);
+            if (position().distanceToSqr(home) <= 1) {
                 getNavigation().stop();
-                getMoveControl().moveTo(home.x, home.y, home.z, 1);
-            } else getNavigation().startMovingTo(home.x, home.y, home.z, 0, 1);
-            getLookControl().lookAt(home.x, home.y + getStandingEyeHeight(), home.z);
+                getMoveControl().setWantedPosition(home.x, home.y, home.z, 1);
+            } else getNavigation().moveTo(home.x, home.y, home.z, 0, 1);
+            getLookControl().setLookAt(home.x, home.y + getEyeHeight(), home.z);
             return;
         }
         getNavigation().stop();
-        setVelocity(0, getVelocity().y, 0);
-        float yaw = MathHelper.stepUnwrappedAngleTowards(getYaw(), homeYaw, 10);
-        setYaw(yaw);
-        setBodyYaw(yaw);
-        setHeadYaw(yaw);
-        dataTracker.set(ACTIVE, false);
+        setDeltaMovement(0, getDeltaMovement().y, 0);
+        float yaw = Mth.approachDegrees(getYRot(), homeYaw, 10);
+        setYRot(yaw);
+        setYBodyRot(yaw);
+        setYHeadRot(yaw);
+        entityData.set(ACTIVE, false);
     }
 
     @Override
-    protected void mobTick(ServerWorld world) {
-        super.mobTick(world);
-        if (home == null) setHome(getEntityPos(), getYaw());
+    protected void customServerAiStep(ServerLevel world) {
+        super.customServerAiStep(world);
+        if (home == null) setHome(position(), getYRot());
         LivingEntity target = getTarget();
         if (target == null
                 || !target.isAlive()
-                || target.getEntityWorld() != world
+                || target.level() != world
                 || !Vigilance.permits(this, target, defendedPlayer)) {
             setTarget(null);
-            dataTracker.set(ATTACK, 0);
+            entityData.set(ATTACK, 0);
             attackTicks = 0;
-            dataTracker.set(ATTACK_TICKS, 0);
+            entityData.set(ATTACK_TICKS, 0);
             defendedPlayer = null;
             returnHome();
             return;
         }
-        getLookControl().lookAt(target, 30, 30);
+        getLookControl().setLookAt(target, 30, 30);
         if (cooldown > 0) cooldown--;
-        double distance = squaredDistanceTo(target);
+        double distance = distanceToSqr(target);
         if (attackTicks > 0) {
             attackTicks--;
-            dataTracker.set(ATTACK_TICKS, attackTicks);
+            entityData.set(ATTACK_TICKS, attackTicks);
             int elapsed = THRUST_DURATION - attackTicks;
             boolean thrusting =
                     attackPose() == 2 && elapsed >= THRUST_START && elapsed < THRUST_END;
             if (thrusting && !thrustHit) {
-                setVelocity(thrustDirection.multiply(THRUST_SPEED).add(0, getVelocity().y, 0));
-                velocityDirty = true;
-            } else setVelocity(0, getVelocity().y, 0);
+                setDeltaMovement(thrustDirection.scale(THRUST_SPEED).add(0, getDeltaMovement().y, 0));
+                needsSync = true;
+            } else setDeltaMovement(0, getDeltaMovement().y, 0);
             if (attackPose() == 1
                     && attackTicks == SLASH_DURATION - 9
                     && distance <= 6.25
-                    && canSee(target)) hit(world, target, 12, .8);
+                    && hasLineOfSight(target)) hit(world, target, 12, .8);
             if (thrusting
                     && !thrustHit
-                    && getBoundingBox().expand(.4).intersects(target.getBoundingBox())) {
+                    && getBoundingBox().inflate(.4).intersects(target.getBoundingBox())) {
                 hit(world, target, 10, .5);
                 thrustHit = true;
-                setVelocity(0, getVelocity().y, 0);
+                setDeltaMovement(0, getDeltaMovement().y, 0);
             }
-            if (attackTicks == 0) dataTracker.set(ATTACK, 0);
+            if (attackTicks == 0) entityData.set(ATTACK, 0);
             return;
         }
-        if (cooldown == 0 && canSee(target) && distance <= 6.25) {
+        if (cooldown == 0 && hasLineOfSight(target) && distance <= 6.25) {
             getNavigation().stop();
-            dataTracker.set(ATTACK, 1);
+            entityData.set(ATTACK, 1);
             attackTicks = SLASH_DURATION;
             cooldown = 20;
-            dataTracker.set(ATTACK_TICKS, attackTicks);
-            playSound(SoundEvents.ENTITY_PLAYER_ATTACK_SWEEP, 1, .7f);
-        } else if (cooldown == 0 && canSee(target) && distance >= 9 && distance <= 100) {
+            entityData.set(ATTACK_TICKS, attackTicks);
+            playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 1, .7f);
+        } else if (cooldown == 0 && hasLineOfSight(target) && distance >= 9 && distance <= 100) {
             getNavigation().stop();
-            dataTracker.set(ATTACK, 2);
+            entityData.set(ATTACK, 2);
             attackTicks = THRUST_DURATION;
             cooldown = 33;
             thrustHit = false;
-            dataTracker.set(ATTACK_TICKS, attackTicks);
-            Vec3d direction = target.getEntityPos().subtract(getEntityPos());
-            direction = new Vec3d(direction.x, 0, direction.z).normalize();
+            entityData.set(ATTACK_TICKS, attackTicks);
+            Vec3 direction = target.position().subtract(position());
+            direction = new Vec3(direction.x, 0, direction.z).normalize();
             thrustDirection = direction;
-            setVelocity(0, getVelocity().y, 0);
-            playSound(SoundEvents.ENTITY_IRON_GOLEM_ATTACK, 1, 1.2f);
-        } else getNavigation().startMovingTo(target, 1);
+            setDeltaMovement(0, getDeltaMovement().y, 0);
+            playSound(SoundEvents.IRON_GOLEM_ATTACK, 1, 1.2f);
+        } else getNavigation().moveTo(target, 1);
     }
 
-    private void hit(ServerWorld world, LivingEntity target, float damage, double knockback) {
-        if (target.damage(world, world.getDamageSources().mobAttack(this), damage))
-            target.takeKnockback(knockback, getX() - target.getX(), getZ() - target.getZ());
+    private void hit(ServerLevel world, LivingEntity target, float damage, double knockback) {
+        if (target.hurtServer(world, world.damageSources().mobAttack(this), damage))
+            target.knockback(knockback, getX() - target.getX(), getZ() - target.getZ(), target.getLastDamageSource(), damage);
     }
 
     @Override
-    protected void writeCustomData(WriteView view) {
-        super.writeCustomData(view);
-        if (home != null) view.put("Placement", Vec3d.CODEC, home);
+    protected void addAdditionalSaveData(ValueOutput view) {
+        super.addAdditionalSaveData(view);
+        if (home != null) view.store("Placement", Vec3.CODEC, home);
         view.putFloat("PlacementYaw", homeYaw);
     }
 
     @Override
-    protected void readCustomData(ReadView view) {
-        super.readCustomData(view);
-        home = view.read("Placement", Vec3d.CODEC).orElse(getEntityPos());
-        homeYaw = view.getFloat("PlacementYaw", getYaw());
+    protected void readAdditionalSaveData(ValueInput view) {
+        super.readAdditionalSaveData(view);
+        home = view.read("Placement", Vec3.CODEC).orElse(position());
+        homeYaw = view.getFloatOr("PlacementYaw", getYRot());
     }
 
     @Override
-    public boolean canImmediatelyDespawn(double distance) {
+    public boolean removeWhenFarAway(double distance) {
         return false;
     }
 }

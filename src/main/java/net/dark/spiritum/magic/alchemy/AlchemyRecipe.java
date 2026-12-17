@@ -7,21 +7,18 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.dark.spiritum.registry.SpiritumContent;
 import net.dark.spiritum.registry.SpiritumRegistries;
 import net.fabricmc.fabric.api.recipe.v1.sync.RecipeSynchronization;
-import net.minecraft.fluid.Fluid;
-import net.minecraft.fluid.Fluids;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.codec.PacketCodecs;
-import net.minecraft.recipe.*;
-import net.minecraft.recipe.book.RecipeBookCategories;
-import net.minecraft.recipe.book.RecipeBookCategory;
-import net.minecraft.recipe.input.RecipeInput;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryWrapper;
-import net.minecraft.world.World;
-
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.world.item.crafting.*;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.Fluids;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -39,30 +36,23 @@ public record AlchemyRecipe(List<Input> inputs, Either<ItemStack, Fluid> result,
 
     public static final MapCodec<AlchemyRecipe> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             Input.CODEC.listOf(1, 64).fieldOf("ingredients").forGetter(AlchemyRecipe::inputs),
-            Codec.either(ItemStack.VALIDATED_CODEC,SpiritumRegistries.VAT_LIQUID.getCodec()).fieldOf("result").forGetter(AlchemyRecipe::result),
-            SpiritumRegistries.VAT_LIQUID.getCodec().optionalFieldOf("fluid", Fluids.WATER)
+            Codec.either(ItemStack.CODEC,SpiritumRegistries.VAT_LIQUID.byNameCodec()).fieldOf("result").forGetter(AlchemyRecipe::result),
+            SpiritumRegistries.VAT_LIQUID.byNameCodec().optionalFieldOf("fluid", Fluids.WATER)
             .forGetter(AlchemyRecipe::fluid),
-            ItemStack.VALIDATED_CODEC.listOf().optionalFieldOf("byproducts", List.of()).forGetter(AlchemyRecipe::byproducts),
+            ItemStack.CODEC.listOf().optionalFieldOf("byproducts", List.of()).forGetter(AlchemyRecipe::byproducts),
             Codec.INT.optionalFieldOf("duration", 20).forGetter(AlchemyRecipe::duration)
     ).apply(instance, AlchemyRecipe::new));
+    public static final StreamCodec<RegistryFriendlyByteBuf, AlchemyRecipe> STREAM_CODEC = ByteBufCodecs.fromCodecWithRegistries(CODEC.codec());
     public static final RecipeType<AlchemyRecipe> TYPE = new RecipeType<>() {
         @Override
         public String toString() { return "spiritum:alchemy"; }
     };
-    public static final RecipeSerializer<AlchemyRecipe> SERIALIZER = new RecipeSerializer<>() {
-        @Override
-        public MapCodec<AlchemyRecipe> codec() {
-            return CODEC;
-        }
-        @Override
-        public PacketCodec<RegistryByteBuf, AlchemyRecipe> packetCodec() {
-            return PacketCodecs.registryCodec(CODEC.codec());
-        }
-    };
+
+    public static final RecipeSerializer<AlchemyRecipe> SERIALIZER = new RecipeSerializer<>(CODEC, STREAM_CODEC);
 
     public static void initialize() {
-        Registry.register(Registries.RECIPE_TYPE, SpiritumContent.id("alchemy"), TYPE);
-        Registry.register(Registries.RECIPE_SERIALIZER, SpiritumContent.id("alchemy"), SERIALIZER);
+        Registry.register(BuiltInRegistries.RECIPE_TYPE, SpiritumContent.id("alchemy"), TYPE);
+        Registry.register(BuiltInRegistries.RECIPE_SERIALIZER, SpiritumContent.id("alchemy"), SERIALIZER);
         RecipeSynchronization.synchronizeRecipeSerializer(SERIALIZER);
     }
 
@@ -77,7 +67,7 @@ public record AlchemyRecipe(List<Input> inputs, Either<ItemStack, Fluid> result,
         List<ItemStack> counts = new ArrayList<>();
         for (ItemStack stack : stacks) {
             if (!stack.isEmpty()) {
-                ItemStack present = counts.stream().filter(s->ItemStack.areItemsAndComponentsEqual(stack.copyWithCount(s.getCount()),s)).findFirst().orElse(ItemStack.EMPTY);
+                ItemStack present = counts.stream().filter(s->ItemStack.isSameItemSameComponents(stack.copyWithCount(s.getCount()),s)).findFirst().orElse(ItemStack.EMPTY);
                 if (present.isEmpty())
                     counts.add(stack);
                 else
@@ -102,7 +92,7 @@ public record AlchemyRecipe(List<Input> inputs, Either<ItemStack, Fluid> result,
             for (ItemStack stack : stacks)
                 if (entry.getKey().test(stack)) {
                     int take = Math.min(needed, stack.getCount());
-                    stack.decrement(take);
+                    stack.shrink(take);
                     needed -= take;
                     if (needed == 0) break;
                 }
@@ -111,14 +101,14 @@ public record AlchemyRecipe(List<Input> inputs, Either<ItemStack, Fluid> result,
     }
 
     @Override
-    public boolean matches(RecipeInput input, World world) {
+    public boolean matches(RecipeInput input, Level world) {
         List<ItemStack> stacks = new ArrayList<>();
-        for (int slot = 0; slot < input.size(); slot++) stacks.add(input.getStackInSlot(slot));
+        for (int slot = 0; slot < input.size(); slot++) stacks.add(input.getItem(slot));
         return matches(stacks);
     }
 
     @Override
-    public ItemStack craft(RecipeInput input, RegistryWrapper.WrapperLookup registries) {
+    public ItemStack assemble(RecipeInput input) {
         return result.left().orElse(ItemStack.EMPTY).copy();
     }
 
@@ -127,9 +117,20 @@ public record AlchemyRecipe(List<Input> inputs, Either<ItemStack, Fluid> result,
     @Override
     public RecipeType<AlchemyRecipe> getType() { return TYPE; }
     @Override
-    public boolean isIgnoredInRecipeBook() { return true; }
+    public boolean isSpecial() { return true; }
+
     @Override
-    public IngredientPlacement getIngredientPlacement() { return IngredientPlacement.NONE; }
+    public boolean showNotification() {
+        return false;
+    }
+
     @Override
-    public RecipeBookCategory getRecipeBookCategory() { return RecipeBookCategories.CRAFTING_MISC; }
+    public String group() {
+        return "";
+    }
+
+    @Override
+    public PlacementInfo placementInfo() { return PlacementInfo.NOT_PLACEABLE; }
+    @Override
+    public RecipeBookCategory recipeBookCategory() { return RecipeBookCategories.CRAFTING_MISC; }
 }

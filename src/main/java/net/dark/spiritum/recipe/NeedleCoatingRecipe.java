@@ -1,73 +1,81 @@
 package net.dark.spiritum.recipe;
 
+import com.mojang.serialization.MapCodec;
 import net.dark.spiritum.registry.SpiritumContent;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.item.*;
-import net.minecraft.recipe.*;
-import net.minecraft.recipe.book.CraftingRecipeCategory;
-import net.minecraft.recipe.input.CraftingRecipeInput;
-import net.minecraft.registry.*;
-import net.minecraft.util.collection.DefaultedList;
-import net.minecraft.world.World;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.NonNullList;
+import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.*;
+import net.minecraft.world.level.Level;
 
-public class NeedleCoatingRecipe extends SpecialCraftingRecipe {
+public class NeedleCoatingRecipe extends CustomRecipe {
+    public static final NeedleCoatingRecipe INSTANCE = new NeedleCoatingRecipe();
+    public static final MapCodec<NeedleCoatingRecipe> MAP_CODEC = MapCodec.unit(INSTANCE);
+    public static final StreamCodec<RegistryFriendlyByteBuf, NeedleCoatingRecipe> STREAM_CODEC = StreamCodec.unit(INSTANCE);
     public static final RecipeSerializer<NeedleCoatingRecipe> SERIALIZER =
-            new SpecialRecipeSerializer<>(NeedleCoatingRecipe::new);
+            new RecipeSerializer<>(MAP_CODEC, STREAM_CODEC);
 
-    public NeedleCoatingRecipe(CraftingRecipeCategory category) {
-        super(category);
+    public NeedleCoatingRecipe() {
+        super();
     }
 
     public static void initialize() {
         Registry.register(
-                Registries.RECIPE_SERIALIZER, SpiritumContent.id("needle_coating"), SERIALIZER);
+                BuiltInRegistries.RECIPE_SERIALIZER, SpiritumContent.id("needle_coating"), SERIALIZER);
     }
 
     @Override
-    public boolean matches(CraftingRecipeInput input, World world) {
+    public boolean matches(CraftingInput input, Level world) {
         int needles = 0, potions = 0;
-        for (ItemStack stack : input.getStacks()) {
+        for (ItemStack stack : input.items()) {
             if (stack.isEmpty()) continue;
-            if (stack.isOf(SpiritumContent.ARGENT_NEEDLE)
-                    && !stack.contains(DataComponentTypes.POTION_CONTENTS)) needles++;
-            else if ((stack.isOf(Items.POTION)
-                            || stack.isOf(Items.SPLASH_POTION)
-                            || stack.isOf(Items.LINGERING_POTION))
-                    && stack.contains(DataComponentTypes.POTION_CONTENTS)) potions++;
+            if (stack.is(SpiritumContent.ARGENT_NEEDLE)
+                    && !stack.has(DataComponents.POTION_CONTENTS)) needles++;
+            else if ((stack.is(Items.POTION)
+                            || stack.is(Items.SPLASH_POTION)
+                            || stack.is(Items.LINGERING_POTION))
+                    && stack.has(DataComponents.POTION_CONTENTS)) potions++;
             else return false;
         }
         return needles == 1 && potions == 1;
     }
 
     @Override
-    public ItemStack craft(CraftingRecipeInput input, RegistryWrapper.WrapperLookup registries) {
+    public ItemStack assemble(CraftingInput input) {
         ItemStack needle = ItemStack.EMPTY, potion = ItemStack.EMPTY;
-        for (ItemStack stack : input.getStacks()) {
-            if (stack.isOf(SpiritumContent.ARGENT_NEEDLE)) needle = stack.copyWithCount(1);
+        for (ItemStack stack : input.items()) {
+            if (stack.is(SpiritumContent.ARGENT_NEEDLE)) needle = stack.copyWithCount(1);
             else if (!stack.isEmpty()) potion = stack;
         }
-        if (needle.isEmpty() || !potion.contains(DataComponentTypes.POTION_CONTENTS))
+        if (needle.isEmpty() || !potion.has(DataComponents.POTION_CONTENTS))
             return ItemStack.EMPTY;
         needle.set(
-                DataComponentTypes.POTION_CONTENTS, potion.get(DataComponentTypes.POTION_CONTENTS));
-        needle.set(DataComponentTypes.MAX_STACK_SIZE, 1);
-        needle.set(DataComponentTypes.POTION_DURATION_SCALE, .25f);
+                DataComponents.POTION_CONTENTS, potion.get(DataComponents.POTION_CONTENTS));
+        needle.set(DataComponents.MAX_STACK_SIZE, 1);
+        needle.set(DataComponents.POTION_DURATION_SCALE, .25f);
         return needle;
     }
 
     @Override
-    public DefaultedList<ItemStack> getRecipeRemainders(CraftingRecipeInput input) {
-        DefaultedList<ItemStack> remainders = DefaultedList.ofSize(input.size(), ItemStack.EMPTY);
+    public NonNullList<ItemStack> getRemainingItems(CraftingInput input) {
+        NonNullList<ItemStack> remainders = NonNullList.withSize(input.size(), ItemStack.EMPTY);
         for (int i = 0; i < input.size(); i++)
-            if (input.getStackInSlot(i).isOf(Items.POTION)
-                    || input.getStackInSlot(i).isOf(Items.SPLASH_POTION)
-                    || input.getStackInSlot(i).isOf(Items.LINGERING_POTION))
+            if (input.getItem(i).is(Items.POTION)
+                    || input.getItem(i).is(Items.SPLASH_POTION)
+                    || input.getItem(i).is(Items.LINGERING_POTION))
                 remainders.set(i, new ItemStack(Items.GLASS_BOTTLE));
         return remainders;
     }
 
     @Override
-    public RecipeSerializer<? extends SpecialCraftingRecipe> getSerializer() {
+    public RecipeSerializer<? extends CustomRecipe> getSerializer() {
         return SERIALIZER;
     }
 }
+

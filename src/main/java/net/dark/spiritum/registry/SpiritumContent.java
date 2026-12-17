@@ -12,37 +12,42 @@ import net.dark.spiritum.block.entity.VatBlockEntity;
 import net.dark.spiritum.item.*;
 import net.dark.spiritum.magic.ritual.rites.Ritual;
 import net.dark.spiritum.recipe.NeedleCoatingRecipe;
-import net.fabricmc.fabric.api.item.v1.ComponentTooltipAppenderRegistry;
-import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
+import net.fabricmc.fabric.api.item.v1.ItemComponentTooltipProviderRegistry;
+import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.block.*;
-import net.minecraft.block.entity.BlockEntityType;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.component.ComponentType;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.AttributeModifierSlot;
-import net.minecraft.component.type.AttributeModifiersComponent;
-import net.minecraft.component.type.ItemEnchantmentsComponent;
-import net.minecraft.component.type.PotionContentsComponent;
-import net.minecraft.entity.attribute.EntityAttributeModifier;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.Items;
-import net.minecraft.item.SmithingTemplateItem;
-import net.minecraft.potion.Potion;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.Uuids;
-
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.Registry;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.EquipmentSlotGroup;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.SmithingTemplateItem;
+import net.minecraft.world.item.alchemy.Potion;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.WallBlock;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.MapColor;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -53,35 +58,35 @@ public final class SpiritumContent {
     public static final List<Item> ITEMS = new ArrayList<>();
 
     public static Identifier id(String name) {
-        return Identifier.of(Spiritum.MOD_ID, name);
+        return Identifier.fromNamespaceAndPath(Spiritum.MOD_ID, name);
     }
 
-    private static AbstractBlock.Settings settings(String name, Block copy) {
-        return AbstractBlock.Settings.copy(copy)
-                .registryKey(RegistryKey.of(RegistryKeys.BLOCK, id(name)));
+    private static BlockBehaviour.Properties settings(String name, Block copy) {
+        return BlockBehaviour.Properties.ofFullCopy(copy)
+                .setId(ResourceKey.create(Registries.BLOCK, id(name)));
     }
 
     private static <T extends Block> T block(String name, T block) {
-        Registry.register(Registries.BLOCK, id(name), block);
-        RegistryKey<Item> key = RegistryKey.of(RegistryKeys.ITEM, id(name));
+        Registry.register(BuiltInRegistries.BLOCK, id(name), block);
+        ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, id(name));
         Item item =
                 Registry.register(
-                        Registries.ITEM,
+                        BuiltInRegistries.ITEM,
                         key,
                         new BlockItem(
                                 block,
-                                new Item.Settings()
-                                        .registryKey(key)
-                                        .useBlockPrefixedTranslationKey()));
+                                new Item.Properties()
+                                        .setId(key)
+                                        .useBlockDescriptionPrefix()));
         ITEMS.add(item);
         return block;
     }
 
     private static Item item(String name) {
-        RegistryKey<Item> key = RegistryKey.of(RegistryKeys.ITEM, id(name));
+        ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, id(name));
         Item item =
                 Registry.register(
-                        Registries.ITEM, key, new Item(new Item.Settings().registryKey(key)));
+                        BuiltInRegistries.ITEM, key, new Item(new Item.Properties().setId(key)));
         ITEMS.add(item);
         return item;
     }
@@ -90,7 +95,7 @@ public final class SpiritumContent {
             block("hexstone", new Block(settings("hexstone", Blocks.CALCITE).strength(1.5f)));
 
     public static final Block ARGENT_BLOCK =
-            block("argent_block", new Block(settings("argent_block", Blocks.IRON_BLOCK).mapColor(MapColor.BRIGHT_TEAL)));
+            block("argent_block", new Block(settings("argent_block", Blocks.IRON_BLOCK).mapColor(MapColor.WARPED_WART_BLOCK)));
 
     public static final Block POLISHED_HEXSTONE =
             block(
@@ -115,7 +120,7 @@ public final class SpiritumContent {
     public static final Block HEXSTONE_BRICK_WALL = wall("hexstone_brick_wall", HEXSTONE_BRICKS);
 
     private static Block stairs(String name, Block base) {
-        return block(name, new StairsBlock(base.getDefaultState(), settings(name, base)));
+        return block(name, new StairBlock(base.defaultBlockState(), settings(name, base)));
     }
 
     private static Block slab(String name, Block base) {
@@ -131,11 +136,11 @@ public final class SpiritumContent {
                     "hexed_candle",
                     new HexedCandleBlock(
                             settings("hexed_candle", Blocks.CANDLE)
-                                    .luminance(
+                                    .lightLevel(
                                             s ->
-                                                    s.get(HexedCandleBlock.FLAME) == 0
+                                                    s.getValue(HexedCandleBlock.FLAME) == 0
                                                             ? 0
-                                                            : s.get(HexedCandleBlock.FLAME) == 5
+                                                            : s.getValue(HexedCandleBlock.FLAME) == 5
                                                                     ? 15
                                                                     : 9)));
     public static final PedestalBlock RITUAL_PEDESTAL =
@@ -156,155 +161,152 @@ public final class SpiritumContent {
     public static final Item ARGENT_NUGGET = item("argent_nugget");
     public static final Item ARGENT_INGOT = item("argent_ingot");
     public static final Item SPIRIT_GEM =
-            custom("spirit_gem", SpiritGemItem::new, new Item.Settings());
+            custom("spirit_gem", SpiritGemItem::new, new Item.Properties());
     public static final Item LIVING_FLESH = item("living_flesh");
     public static final Item HEX_ASH = item("hex_ash");
     public static final Item CALX_OF_HADES = item("calx_of_hades");
-    public static final Item BALM_BOTTLE = custom("balm_bottle", BalmBottleItem::new, new Item.Settings());
+    public static final Item BALM_BOTTLE = custom("balm_bottle", BalmBottleItem::new, new Item.Properties());
     public static final Item VOODOO_POPPET =
-            custom("voodoo_poppet", PoppetItem::new, new Item.Settings().maxDamage(6));
+            custom("voodoo_poppet", PoppetItem::new, new Item.Properties().durability(6));
     public static final Item SENTINEL =
-            custom("sentinel", SentinelItem::new, new Item.Settings().maxCount(1));
+            custom("sentinel", SentinelItem::new, new Item.Properties().stacksTo(1));
     public static final Item ARGENT_NEEDLE =
-            custom("argent_needle", ArgentNeedleItem::new, new Item.Settings().maxCount(16));
+            custom("argent_needle", ArgentNeedleItem::new, new Item.Properties().stacksTo(16));
     public static final Item HEXBLADE = hexblade();
     public static final Item TUNING_BLADE =
             custom(
                     "tuned_blade",
                     TunedBladeItem::new,
-                    new Item.Settings()
+                    new Item.Properties()
                             .sword(SpiritumToolMaterials.TUNED_BLADE, 3f, -2.6f)
-                            .attributeModifiers(
-                                    AttributeModifiersComponent.builder()
+                            .attributes(
+                                    ItemAttributeModifiers.builder()
                                             .add(
-                                                    EntityAttributes.ATTACK_DAMAGE,
-                                                    new net.minecraft.entity.attribute
-                                                            .EntityAttributeModifier(
-                                                            Item.BASE_ATTACK_DAMAGE_MODIFIER_ID,
+                                                    Attributes.ATTACK_DAMAGE,
+                                                    new net.minecraft.world.entity.ai.attributes.AttributeModifier(
+                                                            Item.BASE_ATTACK_DAMAGE_ID,
                                                             SpiritumToolMaterials.TUNED_BLADE
                                                                             .attackDamageBonus()
                                                                     + 3,
-                                                            EntityAttributeModifier.Operation
+                                                            AttributeModifier.Operation
                                                                     .ADD_VALUE),
-                                                    AttributeModifierSlot.MAINHAND)
+                                                    EquipmentSlotGroup.MAINHAND)
                                             .add(
-                                                    EntityAttributes.ATTACK_SPEED,
-                                                    new net.minecraft.entity.attribute
-                                                            .EntityAttributeModifier(
-                                                            Item.BASE_ATTACK_SPEED_MODIFIER_ID,
+                                                    Attributes.ATTACK_SPEED,
+                                                    new net.minecraft.world.entity.ai.attributes.AttributeModifier(
+                                                            Item.BASE_ATTACK_SPEED_ID,
                                                             -2.6,
-                                                            EntityAttributeModifier.Operation
+                                                            AttributeModifier.Operation
                                                                     .ADD_VALUE),
-                                                    AttributeModifierSlot.MAINHAND)
+                                                    EquipmentSlotGroup.MAINHAND)
                                             .add(
-                                                    EntityAttributes.ENTITY_INTERACTION_RANGE,
-                                                    new net.minecraft.entity.attribute
-                                                            .EntityAttributeModifier(
+                                                    Attributes.ENTITY_INTERACTION_RANGE,
+                                                    new net.minecraft.world.entity.ai.attributes.AttributeModifier(
                                                             id("tuned_blade_reach"),
                                                             .5,
-                                                            EntityAttributeModifier.Operation
+                                                            AttributeModifier.Operation
                                                                     .ADD_VALUE),
-                                                    AttributeModifierSlot.MAINHAND)
+                                                    EquipmentSlotGroup.MAINHAND)
                                             .build())
-                            .fireproof());
+                            .fireResistant());
     public static final Item EXALTED_INGOT = item("exalted_ingot");
     public static final Item RETROSONUS_UPGRADE_TEMPLATE =
             custom(
                     "retrosonus_upgrade_smithing_template",
                     settings ->
                             new SmithingTemplateItem(
-                                    Text.translatable("item.spiritum.tuned_blade").formatted(Formatting.BLUE),
-                                    Text.translatable("item.spiritum.exalted_ingot").formatted(Formatting.BLUE),
-                                    Text.translatable("item.spiritum.retrosonus_upgrade.base_slot"),
-                                    Text.translatable(
+                                    Component.translatable("item.spiritum.tuned_blade").withStyle(ChatFormatting.BLUE),
+                                    Component.translatable("item.spiritum.exalted_ingot").withStyle(ChatFormatting.BLUE),
+                                    Component.translatable("item.spiritum.retrosonus_upgrade.base_slot"),
+                                    Component.translatable(
                                             "item.spiritum.retrosonus_upgrade.addition_slot"),
                                     java.util.List.of(),
                                     java.util.List.of(),
                                     settings),
-                    new Item.Settings().rarity(net.minecraft.util.Rarity.RARE));
+                    new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE));
     public static final Item RETROSONUS = FabricLoader.getInstance().isModLoaded("trickroom") ? Items.AIR :
             custom(
                     "retrosonus",
                     RetrosonusItem::new,
-                    new Item.Settings()
+                    new Item.Properties()
                             .sword(SpiritumToolMaterials.TUNED_BLADE, 3.5f, -2.6f)
-                            .attributeModifiers(
-                                    AttributeModifiersComponent.builder()
+                            .attributes(
+                                    ItemAttributeModifiers.builder()
                                             .add(
-                                                    EntityAttributes.ATTACK_DAMAGE,
-                                                    new EntityAttributeModifier(
-                                                            Item.BASE_ATTACK_DAMAGE_MODIFIER_ID,
+                                                    Attributes.ATTACK_DAMAGE,
+                                                    new AttributeModifier(
+                                                            Item.BASE_ATTACK_DAMAGE_ID,
                                                             7.5,
-                                                            EntityAttributeModifier.Operation
+                                                            AttributeModifier.Operation
                                                                     .ADD_VALUE),
-                                                    AttributeModifierSlot.MAINHAND)
+                                                    EquipmentSlotGroup.MAINHAND)
                                             .add(
-                                                    EntityAttributes.ATTACK_SPEED,
-                                                    new EntityAttributeModifier(
-                                                            Item.BASE_ATTACK_SPEED_MODIFIER_ID,
+                                                    Attributes.ATTACK_SPEED,
+                                                    new AttributeModifier(
+                                                            Item.BASE_ATTACK_SPEED_ID,
                                                             -2.6,
-                                                            EntityAttributeModifier.Operation
+                                                            AttributeModifier.Operation
                                                                     .ADD_VALUE),
-                                                    AttributeModifierSlot.MAINHAND)
+                                                    EquipmentSlotGroup.MAINHAND)
                                             .add(
-                                                    EntityAttributes.ENTITY_INTERACTION_RANGE,
-                                                    new EntityAttributeModifier(
+                                                    Attributes.ENTITY_INTERACTION_RANGE,
+                                                    new AttributeModifier(
                                                             id("retrosonus_reach"),
                                                             .5,
-                                                            EntityAttributeModifier.Operation
+                                                            AttributeModifier.Operation
                                                                     .ADD_VALUE),
-                                                    AttributeModifierSlot.MAINHAND)
+                                                    EquipmentSlotGroup.MAINHAND)
                                             .build())
-                            .fireproof());
+                            .fireResistant());
     public static final Item BOTTLE_OF_HADES =
-            custom("bottle_of_hades", BottleOfHadesItem::new, new Item.Settings().maxCount(1));
+            custom("bottle_of_hades", BottleOfHadesItem::new, new Item.Properties().stacksTo(1));
 
     public static final Item RITUAL_SCROLL =
-            custom("ritual_scroll", RitualScrollItem::new, new Item.Settings().maxCount(16));
+            custom("ritual_scroll", RitualScrollItem::new, new Item.Properties().stacksTo(16));
 
     public static final Item SUMMONERS_RING =
-            custom("summoners_ring", RingItem::new, new Item.Settings().maxCount(1));
+            custom("summoners_ring", RingItem::new, new Item.Properties().stacksTo(1));
     public static final Item SOULBIND_RING =
-            custom("soulbind_ring", SoulbindRingItem::new, new Item.Settings().maxCount(1));
+            custom("soulbind_ring", SoulbindRingItem::new, new Item.Properties().stacksTo(1));
     public static final Item WARDING_RING =
-            custom("warding_ring", RingItem::new, new Item.Settings().maxCount(1));
+            custom("warding_ring", RingItem::new, new Item.Properties().stacksTo(1));
 
-    public static final ComponentType<Identifier> STORED_RITUAL = Registry.register(
-        Registries.DATA_COMPONENT_TYPE,
+    public static final DataComponentType<Identifier> STORED_RITUAL = Registry.register(
+        BuiltInRegistries.DATA_COMPONENT_TYPE,
         Spiritum.id("stored_ritual"),
-        ComponentType.<Identifier>builder().codec(Identifier.CODEC).packetCodec(Identifier.PACKET_CODEC).build()
+        DataComponentType.<Identifier>builder().persistent(Identifier.CODEC).networkSynchronized(Identifier.STREAM_CODEC).build()
     );
 
-    public static final ComponentType<List<UUID>> BOUNDED_PLAYERS = Registry.register(
-        Registries.DATA_COMPONENT_TYPE,
+    public static final DataComponentType<List<UUID>> BOUNDED_PLAYERS = Registry.register(
+        BuiltInRegistries.DATA_COMPONENT_TYPE,
         Spiritum.id("bounded_players"),
-        ComponentType.<List<UUID>>builder().codec(Uuids.INT_STREAM_CODEC.listOf().orElse(List.of())).build()
+        DataComponentType.<List<UUID>>builder().persistent(UUIDUtil.CODEC.listOf().orElse(List.of())).build()
     );
 
-    public static final ComponentType<ItemEnchantmentsComponent> HEXED_ENCHANTMENTS = Registry.register(
-        Registries.DATA_COMPONENT_TYPE,
+    public static final DataComponentType<ItemEnchantments> HEXED_ENCHANTMENTS = Registry.register(
+        BuiltInRegistries.DATA_COMPONENT_TYPE,
         Spiritum.id("hexed_enchantments"),
-        ComponentType.<ItemEnchantmentsComponent>builder().codec(ItemEnchantmentsComponent.CODEC).packetCodec(ItemEnchantmentsComponent.PACKET_CODEC).cache().build()
+        DataComponentType.<ItemEnchantments>builder().persistent(ItemEnchantments.CODEC).networkSynchronized(ItemEnchantments.STREAM_CODEC).cacheEncoding().build()
     );
 
     private static Item hexblade() {
-        var key = RegistryKey.of(RegistryKeys.ITEM, id("hexblade"));
+        var key = ResourceKey.create(Registries.ITEM, id("hexblade"));
         Item item =
                 Registry.register(
-                        Registries.ITEM,
+                        BuiltInRegistries.ITEM,
                         key,
                         new GemSocketItem(
-                                new Item.Settings()
-                                        .registryKey(key)
+                                new Item.Properties()
+                                        .setId(key)
                                         .sword(SpiritumToolMaterials.HEXBLADE, 3.0f, -2.4f)){
                             @Override
                             protected SoundEvent placeSound() {
-                                return SoundEvents.BLOCK_IRON_PLACE;
+                                return SoundEvents.IRON.placeSound().get().value();
                             }
 
                             @Override
                             protected SoundEvent removeSound() {
-                                return SoundEvents.BLOCK_IRON_BREAK;
+                                return SoundEvents.IRON.breakSound().get().value();
                             }
                         });
         ITEMS.add(item);
@@ -313,106 +315,106 @@ public final class SpiritumContent {
 
     public static final BlockEntityType<CandleBlockEntity> CANDLE_ENTITY =
             Registry.register(
-                    Registries.BLOCK_ENTITY_TYPE,
+                    BuiltInRegistries.BLOCK_ENTITY_TYPE,
                     id("hexed_candle"),
                     FabricBlockEntityTypeBuilder.create(CandleBlockEntity::new, HEXED_CANDLE)
                             .build());
     public static final BlockEntityType<PedestalBlockEntity> PEDESTAL_ENTITY =
             Registry.register(
-                    Registries.BLOCK_ENTITY_TYPE,
+                    BuiltInRegistries.BLOCK_ENTITY_TYPE,
                     id("ritual_pedestal"),
                     FabricBlockEntityTypeBuilder.create(PedestalBlockEntity::new, RITUAL_PEDESTAL)
                             .build());
     public static final BlockEntityType<HexingTableBlockEntity> HEXING_ENTITY =
             Registry.register(
-                    Registries.BLOCK_ENTITY_TYPE,
+                    BuiltInRegistries.BLOCK_ENTITY_TYPE,
                     id("hexing_table"),
                     FabricBlockEntityTypeBuilder.create(HexingTableBlockEntity::new, HEXING_TABLE)
                             .build());
     public static final BlockEntityType<VatBlockEntity> VAT_ENTITY =
             Registry.register(
-                    Registries.BLOCK_ENTITY_TYPE,
+                    BuiltInRegistries.BLOCK_ENTITY_TYPE,
                     id("alchemy_vat"),
                     FabricBlockEntityTypeBuilder.create(VatBlockEntity::new, ALCHEMY_VAT).build());
 
     public static void initialize() {
         NeedleCoatingRecipe.initialize();
 
-        ComponentTooltipAppenderRegistry.addLast(HEXED_ENCHANTMENTS);
+        ItemComponentTooltipProviderRegistry.addLast(HEXED_ENCHANTMENTS);
 
         Registry.register(
-            Registries.ITEM_GROUP,
+            BuiltInRegistries.CREATIVE_MODE_TAB,
             id("spiritum"),
-            FabricItemGroup.builder()
-                .displayName(Text.translatable("itemGroup.spiritum"))
-                .icon(SPIRIT_GEM::getDefaultStack)
-                .entries((context, entries) -> {
-                    entries.add(HEXSTONE);
-                    entries.add(HEXSTONE_STAIRS);
-                    entries.add(HEXSTONE_SLAB);
-                    entries.add(HEXSTONE_WALL);
-                    entries.add(POLISHED_HEXSTONE);
-                    entries.add(POLISHED_HEXSTONE_STAIRS);
-                    entries.add(POLISHED_HEXSTONE_SLAB);
-                    entries.add(POLISHED_HEXSTONE_WALL);
-                    entries.add(HEXSTONE_BRICKS);
-                    entries.add(HEXSTONE_BRICK_STAIRS);
-                    entries.add(HEXSTONE_BRICK_SLAB);
-                    entries.add(HEXSTONE_BRICK_WALL);
-                    entries.add(HEXED_CANDLE);
-                    entries.add(RITUAL_PEDESTAL);
-                    entries.add(SPIRIT_FRAGMENT);
-                    entries.add(SPIRIT_GEM);
-                    entries.add(HEX_ASH);
-                    entries.add(SOULBIND_RING);
-                    entries.add(ARGENT_BLOCK);
-                    entries.add(ARGENT_INGOT);
-                    entries.add(ARGENT_NUGGET);
-                    entries.add(ALCHEMY_VAT);
-                    entries.add(SENTINEL);
-                    entries.add(HEXBLADE);
-                    entries.add(WARDING_RING);
-                    entries.add(LIVING_FLESH);
-                    entries.add(VOODOO_POPPET);
-                    entries.add(CALX_OF_HADES);
-                    entries.add(BOTTLE_OF_HADES);
-                    entries.add(TUNING_BLADE);
-                    entries.add(SUMMONERS_RING);
+            FabricCreativeModeTab.builder()
+                .title(Component.translatable("itemGroup.spiritum"))
+                .icon(SPIRIT_GEM::getDefaultInstance)
+                .displayItems((context, entries) -> {
+                    entries.accept(HEXSTONE);
+                    entries.accept(HEXSTONE_STAIRS);
+                    entries.accept(HEXSTONE_SLAB);
+                    entries.accept(HEXSTONE_WALL);
+                    entries.accept(POLISHED_HEXSTONE);
+                    entries.accept(POLISHED_HEXSTONE_STAIRS);
+                    entries.accept(POLISHED_HEXSTONE_SLAB);
+                    entries.accept(POLISHED_HEXSTONE_WALL);
+                    entries.accept(HEXSTONE_BRICKS);
+                    entries.accept(HEXSTONE_BRICK_STAIRS);
+                    entries.accept(HEXSTONE_BRICK_SLAB);
+                    entries.accept(HEXSTONE_BRICK_WALL);
+                    entries.accept(HEXED_CANDLE);
+                    entries.accept(RITUAL_PEDESTAL);
+                    entries.accept(SPIRIT_FRAGMENT);
+                    entries.accept(SPIRIT_GEM);
+                    entries.accept(HEX_ASH);
+                    entries.accept(SOULBIND_RING);
+                    entries.accept(ARGENT_BLOCK);
+                    entries.accept(ARGENT_INGOT);
+                    entries.accept(ARGENT_NUGGET);
+                    entries.accept(ALCHEMY_VAT);
+                    entries.accept(SENTINEL);
+                    entries.accept(HEXBLADE);
+                    entries.accept(WARDING_RING);
+                    entries.accept(LIVING_FLESH);
+                    entries.accept(VOODOO_POPPET);
+                    entries.accept(CALX_OF_HADES);
+                    entries.accept(BOTTLE_OF_HADES);
+                    entries.accept(TUNING_BLADE);
+                    entries.accept(SUMMONERS_RING);
                     if (FabricLoader.getInstance().isDevelopmentEnvironment()) {
-                        entries.add(EXALTED_INGOT);
-                        entries.add(RETROSONUS_UPGRADE_TEMPLATE);
-                        entries.add(RETROSONUS);
+                        entries.accept(EXALTED_INGOT);
+                        entries.accept(RETROSONUS_UPGRADE_TEMPLATE);
+                        entries.accept(RETROSONUS);
                     }
                     //entries.add(HEXING_TABLE);
-                    entries.add(RITUAL_SCROLL);
+                    entries.accept(RITUAL_SCROLL);
                     for (Ritual ritual : SpiritumRegistries.RITUAL) {
                         if (!RitualScrollItem.validRitual(ritual)) continue;
 
-                        var scroll = RITUAL_SCROLL.getDefaultStack();
+                        var scroll = RITUAL_SCROLL.getDefaultInstance();
                         scroll.set(STORED_RITUAL,ritual.id());
-                        scroll.set(DataComponentTypes.MAX_STACK_SIZE,1);
-                        if (MinecraftClient.getInstance() != null && MinecraftClient.getInstance().player != null)
-                            scroll.set(BOUNDED_PLAYERS,List.of(MinecraftClient.getInstance().player.getUuid()));
-                        entries.add(scroll);
+                        scroll.set(DataComponents.MAX_STACK_SIZE,1);
+                        if (Minecraft.getInstance() != null && Minecraft.getInstance().player != null)
+                            scroll.set(BOUNDED_PLAYERS,List.of(Minecraft.getInstance().player.getUUID()));
+                        entries.accept(scroll);
                     }
                 }
             ).build()
         );
         Registry.register(
-            Registries.ITEM_GROUP,
+            BuiltInRegistries.CREATIVE_MODE_TAB,
             id("spiritum_needles"),
-            FabricItemGroup.builder()
-                .displayName(Text.translatable("itemGroup.needles"))
-                .icon(ARGENT_NEEDLE::getDefaultStack)
-                .entries((context, entries) -> {
-                    entries.add(ARGENT_NEEDLE);
-                       for (Potion potion : Registries.POTION) {
-                           var needle = ARGENT_NEEDLE.getDefaultStack();
+            FabricCreativeModeTab.builder()
+                .title(Component.translatable("itemGroup.needles"))
+                .icon(ARGENT_NEEDLE::getDefaultInstance)
+                .displayItems((context, entries) -> {
+                    entries.accept(ARGENT_NEEDLE);
+                       for (Potion potion : BuiltInRegistries.POTION) {
+                           var needle = ARGENT_NEEDLE.getDefaultInstance();
                            needle.set(
-                               DataComponentTypes.POTION_CONTENTS, PotionContentsComponent.DEFAULT.with(Registries.POTION.getEntry(potion))
+                               DataComponents.POTION_CONTENTS, PotionContents.EMPTY.withPotion(BuiltInRegistries.POTION.wrapAsHolder(potion))
                            );
-                           needle.set(DataComponentTypes.POTION_DURATION_SCALE, .25f);
-                           entries.add(needle);
+                           needle.set(DataComponents.POTION_DURATION_SCALE, .25f);
+                           entries.accept(needle);
                        }
                 }
             ).build()
@@ -420,10 +422,10 @@ public final class SpiritumContent {
     }
 
     private static Item custom(
-            String name, Function<Item.Settings, Item> factory, Item.Settings settings) {
-        var key = RegistryKey.of(RegistryKeys.ITEM, id(name));
+            String name, Function<Item.Properties, Item> factory, Item.Properties settings) {
+        var key = ResourceKey.create(Registries.ITEM, id(name));
         Item item =
-                Registry.register(Registries.ITEM, key, factory.apply(settings.registryKey(key)));
+                Registry.register(BuiltInRegistries.ITEM, key, factory.apply(settings.setId(key)));
         ITEMS.add(item);
         return item;
     }

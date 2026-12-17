@@ -1,6 +1,6 @@
 package net.dark.spiritum.item;
 
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.tooltip.TooltipData;
+import net.minecraft.world.inventory.tooltip.TooltipComponent;
+import net.minecraft.world.item.ItemStack;
 
-public record GemSocketTooltipData(ItemStack holder,ItemStack gem) implements TooltipData {}
+public record GemSocketTooltipData(ItemStack holder,ItemStack gem) implements TooltipComponent {}

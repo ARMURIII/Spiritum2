@@ -2,20 +2,19 @@ package net.dark.spiritum.client.hud;
 
 import net.dark.spiritum.block.entity.HexingTableBlockEntity;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.render.RenderTickCounter;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.phys.BlockHitResult;
 
 public class SelectedSlotCrosshair {
 
     public static HudElement get(HudElement original) {
-        var player = MinecraftClient.getInstance().player;
-        var world = MinecraftClient.getInstance().world;
+        var player = Minecraft.getInstance().player;
+        var world = Minecraft.getInstance().level;
         if (player == null)
             return original;
         if (world == null)
@@ -25,10 +24,9 @@ public class SelectedSlotCrosshair {
         return SelectedSlotCrosshair::render;
     }
 
-
-    public static void render(DrawContext context, RenderTickCounter tickCounter) {
-        var player = MinecraftClient.getInstance().player;
-        var world = MinecraftClient.getInstance().world;
+    public static void render(GuiGraphicsExtractor context) {
+        var player = Minecraft.getInstance().player;
+        var world = Minecraft.getInstance().level;
         var pos = raycast(player);
 
         if (pos == null)
@@ -37,15 +35,15 @@ public class SelectedSlotCrosshair {
         if (!(world.getBlockEntity(pos) instanceof HexingTableBlockEntity hexingTable))
             return;
 
-        context.drawGuiTexture(
-            RenderPipelines.GUI_TEXTURED,//SpiritParticleShaders.type(rite.getPath()+"_rite", true).pipeline(),
-            Identifier.ofVanilla("container/slot/"+slot(hexingTable.getSelectedSlot())),
+        context.blitSprite(
+            GuiPipeline.TEXTURED,
+            Identifier.withDefaultNamespace("container/slot/"+slot(hexingTable.getSelectedSlot())),
             16,
             16,
             0,
             0,
-            context.getScaledWindowWidth()/2-8,
-            context.getScaledWindowHeight()/2-8,
+            context.guiWidth()/2-8,
+            context.guiHeight()/2-8,
             16,
             16,
             0xFFFFFFFF
@@ -62,7 +60,7 @@ public class SelectedSlotCrosshair {
         };
     }
 
-    private static BlockPos raycast(ClientPlayerEntity player) {
-        return player.raycast(player.getBlockInteractionRange(),0,false) instanceof BlockHitResult hit ? hit.getBlockPos() : null;
+    private static BlockPos raycast(LocalPlayer player) {
+        return player.pick(player.blockInteractionRange(),0,false) instanceof BlockHitResult hit ? hit.getBlockPos() : null;
     }
 }

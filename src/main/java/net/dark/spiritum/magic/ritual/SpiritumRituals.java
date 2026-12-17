@@ -10,18 +10,18 @@ import net.dark.spiritum.magic.ritual.rites.TriggerRitual;
 import net.dark.spiritum.registry.SpiritumContent;
 import net.dark.spiritum.registry.SpiritumEntities;
 import net.dark.spiritum.registry.SpiritumRegistries;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.SpawnReason;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.recipe.Ingredient;
-import net.minecraft.registry.Registry;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.dynamic.Range;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.InclusiveRange;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.level.Level;
 import java.util.*;
 
 import static net.dark.spiritum.magic.visual.RitualEffects.*;
@@ -33,50 +33,50 @@ public final class SpiritumRituals {
     public static final Ritual RAIN = reg("rain",new TriggerRitual(
         ingredients(Items.ICE, 1, Items.PRISMARINE_SHARD, 1),candles(4,1)){
         @Override
-        protected void trigger(ServerWorld world, BlockPos pos, Set<UUID> bounded) {
-            world.getServer().getWorld(World.OVERWORLD).setWeather(0, 12000, true, false);
+        protected void trigger(ServerLevel world, BlockPos pos, Set<UUID> bounded) {
+            world.getServer().getLevel(Level.OVERWORLD).getServer().setWeatherParameters(0, 12000, true, false);
         }
     });
 
     public static final Ritual CLEAR_SKIES = reg("clear_skies",new TriggerRitual(
         ingredients(Items.SPONGE, 1, Items.FEATHER, 1),candles(4,1)){
         @Override
-        protected void trigger(ServerWorld world, BlockPos pos, Set<UUID> bounded) {
-            world.getServer().getWorld(World.OVERWORLD).setWeather(12000, 0, false, false);
+        protected void trigger(ServerLevel world, BlockPos pos, Set<UUID> bounded) {
+            world.getServer().getLevel(Level.OVERWORLD).getServer().setWeatherParameters(12000, 0, false, false);
         }
     });
 
     public static final Ritual THUNDER = reg("thunder",new TriggerRitual(
         ingredients(Items.NAUTILUS_SHELL, 1, Items.DRAGON_BREATH, 1),candles(4,1)){
         @Override
-        protected void trigger(ServerWorld world, BlockPos pos, Set<UUID> bounded) {
-            world.getServer().getWorld(World.OVERWORLD).setWeather(0, 12000, true, true);
+        protected void trigger(ServerLevel world, BlockPos pos, Set<UUID> bounded) {
+            world.getServer().getLevel(Level.OVERWORLD).getServer().setWeatherParameters(0, 12000, true, true);
         }
     });
 
     public static final Ritual DAYTIME = reg("daytime",new TriggerRitual(
         ingredients(Items.BLAZE_POWDER, 1, Items.GOLD_INGOT, 1),candles(4,2)){
         @Override
-        protected void trigger(ServerWorld world, BlockPos pos, Set<UUID> bounded) {
-            setTimeWithinCurrentDay(world.getServer().getWorld(World.OVERWORLD), 6000);
+        protected void trigger(ServerLevel world, BlockPos pos, Set<UUID> bounded) {
+            setTimeWithinCurrentDay(world.getServer().getLevel(Level.OVERWORLD), true);
         }
     });
 
     public static final Ritual NIGHTTIME = reg("nighttime",new TriggerRitual(
         ingredients(Items.INK_SAC, 1, Items.SPIDER_EYE, 1),candles(4,2)){
         @Override
-        protected void trigger(ServerWorld world, BlockPos pos, Set<UUID> bounded) {
-            setTimeWithinCurrentDay(world.getServer().getWorld(World.OVERWORLD), 18000);
+        protected void trigger(ServerLevel world, BlockPos pos, Set<UUID> bounded) {
+            setTimeWithinCurrentDay(world.getServer().getLevel(Level.OVERWORLD), false);
         }
     });
 
     public static final Ritual ARGENTIC_TRANSMUTATION = reg("argentic_transmutation",new TriggerRitual(
-        ingredients(Items.IRON_INGOT, 1),candles(4,3),SpiritumContent.ARGENT_NUGGET.getDefaultStack()));
+        ingredients(Items.IRON_INGOT, 1),candles(4,3),SpiritumContent.ARGENT_NUGGET.getDefaultInstance()));
 
     public static final Ritual ABUNDANCE = reg("abundance",new SustainRitual(
         ingredients(Items.WITHER_ROSE, 2, Items.SOUL_SAND, 4),candles(4,2)){
         @Override
-        protected void sustain(ServerWorld world, BlockPos pos, Set<UUID> bounded) {
+        protected void sustain(ServerLevel world, BlockPos pos, Set<UUID> bounded) {
             grow(world,pos,bounded);
         }
     });
@@ -84,7 +84,7 @@ public final class SpiritumRituals {
     public static final Ritual LIBIDO = reg("libido",new SustainRitual(
         ingredients(Items.HAY_BLOCK, 1, Items.COCOA_BEANS, 1, Items.POPPY, 1),candles(4,2),1200){
         @Override
-        protected void sustain(ServerWorld world, BlockPos pos, Set<UUID> bounded) {
+        protected void sustain(ServerLevel world, BlockPos pos, Set<UUID> bounded) {
             breed(world,pos,bounded);
         }
     });
@@ -92,24 +92,24 @@ public final class SpiritumRituals {
     public static final Ritual ZOMBIE_SUMMONING = reg("zombie_summoning",new TriggerRitual(
         ingredients(Items.ROTTEN_FLESH, 3),candles(4,2)){
         @Override
-        protected void trigger(ServerWorld world, BlockPos pos, Set<UUID> bounded) {
-            EntityType.ZOMBIE.spawn(world, pos.up(), SpawnReason.TRIGGERED);
+        protected void trigger(ServerLevel world, BlockPos pos, Set<UUID> bounded) {
+            EntityTypes.ZOMBIE.spawn(world, pos.above(), EntitySpawnReason.TRIGGERED);
         }
     });
 
     public static final Ritual SKELETON_SUMMONING = reg("skeleton_summoning",new TriggerRitual(
         ingredients(Items.BONE, 3),candles(4,2)){
         @Override
-        protected void trigger(ServerWorld world, BlockPos pos, Set<UUID> bounded) {
-            EntityType.SKELETON.spawn(world, pos.up(), SpawnReason.TRIGGERED);
+        protected void trigger(ServerLevel world, BlockPos pos, Set<UUID> bounded) {
+            EntityTypes.SKELETON.spawn(world, pos.above(), EntitySpawnReason.TRIGGERED);
         }
     });
 
     public static final Ritual BOAT_SUMMONING = reg("boat_summoning",new TriggerRitual(
         ingredients(Items.OAK_PLANKS, 3),candles(4,2)){
         @Override
-        protected void trigger(ServerWorld world, BlockPos pos, Set<UUID> bounded) {
-            EntityType.OAK_BOAT.spawn(world, pos.up(), SpawnReason.TRIGGERED);
+        protected void trigger(ServerLevel world, BlockPos pos, Set<UUID> bounded) {
+            EntityTypes.OAK_BOAT.spawn(world, pos.above(), EntitySpawnReason.TRIGGERED);
         }
     });
 
@@ -121,7 +121,7 @@ public final class SpiritumRituals {
             5,1
         )){
         @Override
-        protected void trigger(ServerWorld world, BlockPos pos, Set<UUID> bounded) {
+        protected void trigger(ServerLevel world, BlockPos pos, Set<UUID> bounded) {
             summon(world, pos, SpiritumEntities.LEECH, bounded);
         }
     });
@@ -134,7 +134,7 @@ public final class SpiritumRituals {
             5,1
         )){
         @Override
-        protected void trigger(ServerWorld world, BlockPos pos, Set<UUID> bounded) {
+        protected void trigger(ServerLevel world, BlockPos pos, Set<UUID> bounded) {
             summon(world, pos, SpiritumEntities.IMP, bounded);
         }
     });
@@ -147,7 +147,7 @@ public final class SpiritumRituals {
             5,1
         )){
         @Override
-        protected void trigger(ServerWorld world, BlockPos pos, Set<UUID> bounded) {
+        protected void trigger(ServerLevel world, BlockPos pos, Set<UUID> bounded) {
             summon(world, pos, SpiritumEntities.LEMURE, bounded);
         }
     });
@@ -158,21 +158,21 @@ public final class SpiritumRituals {
             5,1
         )){
         @Override
-        public boolean tick(ServerWorld world, BlockPos pos, Set<UUID> bounded, int ignored) {
+        public boolean tick(ServerLevel world, BlockPos pos, Set<UUID> bounded, int ignored) {
             if (!bounded.isEmpty()) {
                 var player =
                     world.getServer()
-                        .getPlayerManager()
+                        .getPlayerList()
                         .getPlayer(bounded.iterator().next());
                 if (player != null) {
-                    player.teleport(
+                    player.teleportTo(
                         world,
-                        pos.toCenterPos().getX(),
+                        pos.above().getX(),
                         pos.getY() + 1.05,
-                        pos.toCenterPos().getZ(),
+                        pos.above().getZ(),
                         Set.of(),
-                        player.getYaw(),
-                        player.getPitch(),
+                        player.getYRot(),
+                        player.getXRot(),
                         true);
                     return true;
                 }
@@ -184,7 +184,7 @@ public final class SpiritumRituals {
     public static final Ritual WARDING = reg("warding",new SustainRitual(
         ingredients(SpiritumContent.ARGENT_NUGGET, 2, Items.GOLDEN_APPLE, 1),candles(4,2)){
         @Override
-        protected void sustain(ServerWorld world, BlockPos pos, Set<UUID> bounded) {
+        protected void sustain(ServerLevel world, BlockPos pos, Set<UUID> bounded) {
             Warding.add(world,pos,bounded);
         }
     });
@@ -192,7 +192,7 @@ public final class SpiritumRituals {
     public static final Ritual WITHERING = reg("withering",new SustainRitual(
         ingredients(Items.WITHER_ROSE, 2, Items.SOUL_SAND, 4),candles(4,2, 5,r(1,4)),20){
         @Override
-        protected void sustain(ServerWorld world, BlockPos pos, Set<UUID> bounded) {
+        protected void sustain(ServerLevel world, BlockPos pos, Set<UUID> bounded) {
             wither(world,pos,bounded);
         }
     });
@@ -203,21 +203,21 @@ public final class SpiritumRituals {
         ),candles(4,4,
         5,r(1,4))){
         @Override
-        protected void sustain(ServerWorld world, BlockPos pos, Set<UUID> bounded) {
+        protected void sustain(ServerLevel world, BlockPos pos, Set<UUID> bounded) {
             Vigilance.add(world,pos,bounded);
         }
     });
 
-    private static Ritual trigger(Map<Ingredient, Integer> offers,Map<Integer, Range<Integer>> candles) {
+    private static Ritual trigger(Map<Ingredient, Integer> offers,Map<Integer, InclusiveRange<Integer>> candles) {
         return trigger(offers,candles,ItemStack.EMPTY);
     }
-    private static Ritual trigger(Map<Ingredient, Integer> offers,Map<Integer, Range<Integer>> candles, ItemStack result) {
+    private static Ritual trigger(Map<Ingredient, Integer> offers,Map<Integer, InclusiveRange<Integer>> candles, ItemStack result) {
         return new TriggerRitual(offers,candles,result);
     }
-    private static Ritual sustain(Map<Ingredient, Integer> offers,Map<Integer, Range<Integer>> candles) {
+    private static Ritual sustain(Map<Ingredient, Integer> offers,Map<Integer, InclusiveRange<Integer>> candles) {
         return sustain(offers,candles,1);
     }
-    private static Ritual sustain(Map<Ingredient, Integer> offers,Map<Integer, Range<Integer>> candles, int delay) {
+    private static Ritual sustain(Map<Ingredient, Integer> offers,Map<Integer, InclusiveRange<Integer>> candles, int delay) {
         return new SustainRitual(offers,candles,delay);
     }
     private static Ritual reg(String id,Ritual rite) {
@@ -227,29 +227,29 @@ public final class SpiritumRituals {
     public static Map<Ingredient, Integer> ingredients(Object... pairs) {
         Map<Ingredient, Integer> result = new LinkedHashMap<>();
         for (int i = 0; i < pairs.length; i += 2)
-            result.put(Ingredient.ofItem((Item) pairs[i]), (Integer) pairs[i + 1]);
+            result.put(Ingredient.of((Item) pairs[i]), (Integer) pairs[i + 1]);
         return Collections.unmodifiableMap(result);
     }
 
-    public static Map<Integer, Range<Integer>> candles(Object... pairs) {
-        Map<Integer, Range<Integer>> result = new LinkedHashMap<>();
+    public static Map<Integer, InclusiveRange<Integer>> candles(Object... pairs) {
+        Map<Integer, InclusiveRange<Integer>> result = new LinkedHashMap<>();
         for (int i = 0; i < pairs.length; i += 2)
             result.put((Integer) pairs[i],  autoRange(pairs[i + 1]));
         return Collections.unmodifiableMap(result);
     }
 
-    public static Range<Integer> autoRange(Object o) {
+    public static InclusiveRange<Integer> autoRange(Object o) {
         if (o instanceof Integer i)
             return r(i);
-        if (o instanceof Range<?> r)
-            return (Range<Integer>) r;
+        if (o instanceof InclusiveRange<?> r)
+            return (InclusiveRange<Integer>) r;
         return r(0);
     }
 
-    public static Range<Integer> r(int value) {
-        return new Range<>(value);
+    public static InclusiveRange<Integer> r(int value) {
+        return new InclusiveRange<>(value);
     }
-    public static Range<Integer> r(int min,int max) {
-        return new Range<>(min,max);
+    public static InclusiveRange<Integer> r(int min,int max) {
+        return new InclusiveRange<>(min,max);
     }
 }

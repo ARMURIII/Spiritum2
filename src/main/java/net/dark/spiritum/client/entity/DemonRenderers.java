@@ -6,27 +6,29 @@ import net.dark.spiritum.entity.ImpDemonEntity;
 import net.dark.spiritum.entity.LeechDemonEntity;
 import net.dark.spiritum.entity.OwnedDemonEntity;
 import net.dark.spiritum.registry.SpiritumEntities;
-import net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderLayers;
-import net.minecraft.client.render.entity.EntityRendererFactories;
-import net.minecraft.client.render.entity.EntityRendererFactory;
-import net.minecraft.client.render.entity.FlyingItemEntityRenderer;
-import net.minecraft.client.render.entity.MobEntityRenderer;
-import net.minecraft.client.render.entity.feature.EyesFeatureRenderer;
-import net.minecraft.client.render.entity.feature.HeldItemFeatureRenderer;
-import net.minecraft.client.render.entity.model.EntityModelLayer;
-import net.minecraft.client.render.entity.state.ArmedEntityRenderState;
-import net.minecraft.item.ItemDisplayContext;
-import net.minecraft.util.Identifier;
+import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
+import net.minecraft.client.model.geom.ModelLayerLocation;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.EntityRenderers;
+import net.minecraft.client.renderer.entity.MobRenderer;
+import net.minecraft.client.renderer.entity.ThrownItemRenderer;
+import net.minecraft.client.renderer.entity.layers.EyesLayer;
+import net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
+import net.minecraft.client.renderer.entity.state.ArmedEntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemDisplayContext;
 
 public final class DemonRenderers {
-    private static final EntityModelLayer LEECH = layer("leech"),
+    private static final ModelLayerLocation LEECH = layer("leech"),
             IMP = layer("imp"),
             LEMURE = layer("lemure");
 
-    private static EntityModelLayer layer(String name) {
-        return new EntityModelLayer(Identifier.of("spiritum", name + "_demon"), "main");
+    private static ModelLayerLocation layer(String name) {
+        return new ModelLayerLocation(Identifier.fromNamespaceAndPath("spiritum", name + "_demon"), "main");
     }
 
     public static class State extends ArmedEntityRenderState {
@@ -34,45 +36,45 @@ public final class DemonRenderers {
     }
 
     public static void initialize() {
-        EntityRendererFactories.register(SpiritumEntities.SINGING_ROD, SingingRodRenderer::new);
-        EntityRendererFactories.register(SpiritumEntities.POPPET, PoppetRenderer::new);
-        EntityRendererFactories.register(SpiritumEntities.SENTINEL, SentinelRenderer::new);
-        EntityModelLayerRegistry.registerModelLayer(LEECH, SuppliedDemonModels::leech);
-        EntityModelLayerRegistry.registerModelLayer(IMP, SuppliedDemonModels::imp);
-        EntityModelLayerRegistry.registerModelLayer(LEMURE, SuppliedDemonModels::lemure);
-        EntityRendererFactories.register(
+        EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, SpiritumEntities.SINGING_ROD, SingingRodRenderer::new);
+        EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, SpiritumEntities.POPPET, PoppetRenderer::new);
+        EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, SpiritumEntities.SENTINEL, SentinelRenderer::new);
+        ModelLayerRegistry.registerModelLayer(LEECH, SuppliedDemonModels::leech);
+        ModelLayerRegistry.registerModelLayer(IMP, SuppliedDemonModels::imp);
+        ModelLayerRegistry.registerModelLayer(LEMURE, SuppliedDemonModels::lemure);
+        EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER,
                 SpiritumEntities.LEECH, context -> new DemonRenderer<>(context, LEECH, "leech", false));
-        EntityRendererFactories.register(
+        EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER,
                 SpiritumEntities.IMP, context -> new DemonRenderer<>(context, IMP, "imp", true));
-        EntityRendererFactories.register(
+        EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER,
                 SpiritumEntities.LEMURE,
                 context -> new DemonRenderer<>(context, LEMURE, "lemure", false));
-        EntityRendererFactories.register(
+        EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER,
                 SpiritumEntities.SPIRIT_ENERGY,
-                context -> new FlyingItemEntityRenderer<>(context, .35f, true));
+                context -> new ThrownItemRenderer<>(context, .35f, true));
     }
 
     private static class DemonRenderer<T extends OwnedDemonEntity>
-            extends MobEntityRenderer<T, State, DemonModel> {
+            extends MobRenderer<T, State, DemonModel> {
         private final Identifier texture;
 
         DemonRenderer(
-                EntityRendererFactory.Context context,
-                EntityModelLayer layer,
+                EntityRendererProvider.Context context,
+                ModelLayerLocation layer,
                 String kind,
                 boolean carriesItems) {
-            super(context, new DemonModel(context.getPart(layer), kind), .25f);
-            texture = Identifier.of("spiritum", "textures/entity/" + kind + "_demon.png");
-            DemonModel eyes = new DemonModel(context.getPart(layer), kind);
+            super(context, new DemonModel(context.bakeLayer(layer), kind), .25f);
+            texture = Identifier.fromNamespaceAndPath("spiritum", "textures/entity/" + kind + "_demon.png");
+            DemonModel eyes = new DemonModel(context.bakeLayer(layer), kind);
             eyes.showOnlyEyes();
-            addFeature(new EyesFeatureRenderer<State, DemonModel>(this) {
+            addLayer(new EyesLayer<State, DemonModel>(this) {
                 @Override
-                public DemonModel getContextModel() { return eyes; }
+                public DemonModel getParentModel() { return eyes; }
 
                 @Override
-                public RenderLayer getEyesTexture() { return RenderLayers.eyes(texture); }
+                public RenderType renderType() { return RenderTypes.eyes(texture); }
             });
-            if (carriesItems) addFeature(new HeldItemFeatureRenderer<>(this));
+            if (carriesItems) addLayer(new ItemInHandLayer<>(this));
         }
 
         @Override
@@ -81,21 +83,21 @@ public final class DemonRenderers {
         }
 
         @Override
-        public Identifier getTexture(State state) {
+        public Identifier getTextureLocation(State state) {
             return texture;
         }
 
         @Override
-        public void updateRenderState(T demon, State state, float delta) {
-            super.updateRenderState(demon, state, delta);
-            ArmedEntityRenderState.updateRenderState(demon, state, itemModelResolver, delta);
+        public void extractRenderState(T demon, State state, float delta) {
+            super.extractRenderState(demon, state, delta);
+            ArmedEntityRenderState.extractArmedEntityRenderState(demon, state, itemModelResolver, delta);
             state.latched = demon instanceof LeechDemonEntity leech && leech.isLatched();
             if (demon instanceof ImpDemonEntity imp)
-                itemModelResolver.clearAndUpdate(
+                itemModelResolver.updateForTopItem(
                         state.rightHandItemState,
                         imp.getCarriedStack(),
                         ItemDisplayContext.THIRD_PERSON_RIGHT_HAND,
-                        demon.getEntityWorld(),
+                        demon.level(),
                         demon,
                         demon.getId());
         }

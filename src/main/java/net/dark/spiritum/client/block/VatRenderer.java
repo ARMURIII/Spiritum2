@@ -1,28 +1,29 @@
 package net.dark.spiritum.client.block;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.caffeinemc.mods.sodium.api.texture.SpriteUtil;
 import net.dark.spiritum.block.entity.VatBlockEntity;
 import net.dark.spiritum.client.AnimationAngles;
 import net.fabricmc.fabric.api.transfer.v1.client.fluid.FluidVariantRendering;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.RenderLayers;
-import net.minecraft.client.render.block.entity.BlockEntityRenderer;
-import net.minecraft.client.render.block.entity.BlockEntityRendererFactory;
-import net.minecraft.client.render.block.entity.state.BlockEntityRenderState;
-import net.minecraft.client.render.command.ModelCommandRenderer;
-import net.minecraft.client.render.command.OrderedRenderCommandQueue;
-import net.minecraft.client.render.state.CameraRenderState;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.fluid.Fluid;
-import net.minecraft.fluid.Fluids;
-import net.minecraft.util.math.ColorHelper;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.BlockRenderView;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.Lightmap;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.Mth;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.Vec3;
 
 public class VatRenderer
         implements BlockEntityRenderer<VatBlockEntity, VatRenderer.State> {
@@ -32,10 +33,10 @@ public class VatRenderer
         float rotation;
         float height;
         float waveFactor;
-        BlockRenderView blockRenderView;
+        BlockAndTintGetter blockRenderView;
     }
 
-    public VatRenderer(BlockEntityRendererFactory.Context context) {
+    public VatRenderer(BlockEntityRendererProvider.Context context) {
     }
 
     @Override
@@ -44,17 +45,17 @@ public class VatRenderer
     }
 
     @Override
-    public void updateRenderState(
+    public void extractRenderState(
             VatBlockEntity vat,
             State state,
             float tickProgress,
-            Vec3d cameraPos,
-            ModelCommandRenderer.CrumblingOverlayCommand overlay) {
+            Vec3 cameraPos,
+            ModelFeatureRenderer.CrumblingOverlay overlay) {
 
-        BlockEntityRenderer.super.updateRenderState(
+        BlockEntityRenderer.super.extractRenderState(
                 vat, state, tickProgress, cameraPos, overlay
         );
-        state.blockRenderView = vat.getWorld();
+        state.blockRenderView = (BlockAndTintGetter) vat.getLevel();
         state.fluid = vat.getFluid() == Fluids.EMPTY ? vat.getPrevFluid() : vat.getFluid();
         state.color = vat.getColor();
         state.height = vat.getHeight(tickProgress);
@@ -64,62 +65,64 @@ public class VatRenderer
         state.rotation =
             state.height == 0f
                 ? 0
-                : AnimationAngles.vat(MinecraftClient.getInstance().inGameHud.getTicks(), tickProgress,30f/Math.max(0.25f,state.fluid.getTickRate(vat.getWorld())));
+                : AnimationAngles.vat(Minecraft.getInstance().gui.hud.getGuiTicks(), tickProgress,30f/Math.max(0.25f,state.fluid.getTickDelay(vat.getLevel())));
     }
 
     @Override
-    public void render(
+    public void submit(
         State state,
-        MatrixStack matrices,
-        OrderedRenderCommandQueue queue,
+        PoseStack matrices,
+        SubmitNodeCollector queue,
         CameraRenderState camera) {
 
         if (state.height == 0f)
             return;
 
-        matrices.push();
+        matrices.pushPose();
 
         FluidVariant fluidVariant = FluidVariant.of(state.fluid);
 
-        queue.submitCustom(matrices, RenderLayers.itemEntityTranslucentCull(FluidVariantRendering.getSprite(fluidVariant).getAtlasId()),
+        //FluidVariantRendering.getSprite(fluidVariant).atlasLocation()
+        queue.submitCustomGeometry(matrices, RenderTypes.entityTranslucentCull(state.fluid.getBucket().identifier()),
             (pose, vertexConsumer) -> {
             var color = state.color == -1 || state.fluid != Fluids.WATER ?
-                FluidVariantRendering.getColor(fluidVariant,state.blockRenderView,state.pos) :
-                ColorHelper.fullAlpha(state.color);
+                FluidVariantRendering.getColor(fluidVariant,state.blockRenderView,state.blockPos) :
+                ARGB.opaque(state.color);
 
-            var sprite = FluidVariantRendering.getSprite(fluidVariant);
+            // FluidVariantRendering.getSprite(fluidVariant).atlasLocation()
+            var sprite = Minecraft.getInstance().getModelManager().getFluidStateModelSet().get(fluidVariant.getFluid().defaultFluidState()).stillMaterial().sprite();
 
             if (FabricLoader.getInstance().isModLoaded("sodium") && SpriteUtil.INSTANCE.hasAnimation(sprite))
                 SpriteUtil.INSTANCE.markSpriteActive(sprite); // else the sprite is not animated
 
-            var minU = sprite.getFrameU(2/16f);
-            var maxU = sprite.getFrameU(14/16f);
-            var minV = sprite.getFrameV(2/16f);
-            var maxV = sprite.getFrameV(14/16f);
+            var minU = sprite.getU(2/16f);
+            var maxU = sprite.getU(14/16f);
+            var minV = sprite.getV(2/16f);
+            var maxV = sprite.getV(14/16f);
 
-            var light = state.fluid == Fluids.LAVA ? LightmapTextureManager.MAX_LIGHT_COORDINATE : state.lightmapCoordinates;
+            var light = state.fluid == Fluids.LAVA ? 15728880 : state.lightCoords;
 
-            vertexConsumer.vertex(pose, 2/16f,
-                    (0.4f*state.height)+.4f+(MathHelper.sin(state.rotation/360*MathHelper.TAU)*state.waveFactor),
-                    2/16f).overlay(OverlayTexture.DEFAULT_UV)
-                .color(color).texture(minU,minV).light(light).normal(1,1,1);
+            vertexConsumer.addVertex(pose, 2/16f,
+                    (0.4f*state.height)+.4f+(Mth.sin(state.rotation/360*Mth.TWO_PI)*state.waveFactor),
+                    2/16f).setOverlay(OverlayTexture.NO_OVERLAY)
+                .setColor(color).setUv(minU,minV).setLight(light).setNormal(1,1,1);
 
-            vertexConsumer.vertex(pose,2/16f,
-                    (0.4f*state.height)+.4f+(MathHelper.sin((state.rotation+90)/360*MathHelper.TAU)*state.waveFactor),
-                    14/16f).overlay(OverlayTexture.DEFAULT_UV)
-                .color(color).texture(minU,maxV).light(light).normal(1,1,1);
+            vertexConsumer.addVertex(pose,2/16f,
+                    (0.4f*state.height)+.4f+(Mth.sin((state.rotation+90)/360*Mth.TWO_PI)*state.waveFactor),
+                    14/16f).setOverlay(OverlayTexture.NO_OVERLAY)
+                .setColor(color).setUv(minU,maxV).setLight(light).setNormal(1,1,1);
 
-            vertexConsumer.vertex(pose,14/16f,
-                    (0.4f*state.height)+.4f+(MathHelper.sin((state.rotation+180)/360*MathHelper.TAU)*state.waveFactor),
-                    14/16f).overlay(OverlayTexture.DEFAULT_UV)
-                .color(color).texture(maxU,maxV).light(light).normal(1,1,1);
+            vertexConsumer.addVertex(pose,14/16f,
+                    (0.4f*state.height)+.4f+(Mth.sin((state.rotation+180)/360*Mth.TWO_PI)*state.waveFactor),
+                    14/16f).setOverlay(OverlayTexture.NO_OVERLAY)
+                .setColor(color).setUv(maxU,maxV).setLight(light).setNormal(1,1,1);
 
-            vertexConsumer.vertex(pose,14/16f,
-                    (0.4f*state.height)+.4f+(MathHelper.sin((state.rotation+270)/360*MathHelper.TAU)*state.waveFactor),
-                    2/16f).overlay(OverlayTexture.DEFAULT_UV)
-                .color(color).texture(maxU,minV).light(light).normal(1,1,1);
+            vertexConsumer.addVertex(pose,14/16f,
+                    (0.4f*state.height)+.4f+(Mth.sin((state.rotation+270)/360*Mth.TWO_PI)*state.waveFactor),
+                    2/16f).setOverlay(OverlayTexture.NO_OVERLAY)
+                .setColor(color).setUv(maxU,minV).setLight(light).setNormal(1,1,1);
         });
 
-        matrices.pop();
+        matrices.popPose();
     }
 }

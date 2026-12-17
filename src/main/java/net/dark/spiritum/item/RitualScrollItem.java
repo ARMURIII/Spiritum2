@@ -7,90 +7,89 @@ import net.dark.spiritum.magic.visual.InteractionEffects;
 import net.dark.spiritum.magic.visual.RitualEffects;
 import net.dark.spiritum.registry.SpiritumContent;
 import net.dark.spiritum.registry.SpiritumRegistries;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.ItemUsage;
-import net.minecraft.item.consume.UseAction;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.text.Text;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.Hand;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.world.World;
-
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemUseAnimation;
+import net.minecraft.world.item.ItemUtils;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
 import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
 
 public class RitualScrollItem extends Item {
-    public RitualScrollItem(Settings settings) {
+    public RitualScrollItem(Properties settings) {
         super(settings);
     }
 
     @Override
-    public int getMaxUseTime(ItemStack stack, LivingEntity user) {
-        if (user instanceof PlayerEntity player && player.isCreative())
+    public int getUseDuration(ItemStack stack, LivingEntity user) {
+        if (user instanceof Player player && player.isCreative())
             return 8;
         return 3*20;
     }
 
     @Override
-    public UseAction getUseAction(ItemStack stack) {
-        return UseAction.BOW;
+    public ItemUseAnimation getUseAnimation(ItemStack stack) {
+        return ItemUseAnimation.BOW;
     }
 
     @Override
-    public void usageTick(World world, LivingEntity user, ItemStack stack, int remainingUseTicks) {
-        if (world instanceof ServerWorld serverWorld) {
-            RitualEffects.enchant(serverWorld, user.getEntityPos());
+    public void onUseTick(Level world, LivingEntity user, ItemStack stack, int remainingUseTicks) {
+        if (world instanceof ServerLevel serverWorld) {
+            RitualEffects.enchant(serverWorld, user.position());
         }
         if (remainingUseTicks % 4 == 0)
-            user.playSound(SoundEvents.ITEM_BOOK_PAGE_TURN,0.125f, .75f+(
-                    (getMaxUseTime(stack,user)-remainingUseTicks)*1.25f/getMaxUseTime(stack,user)
+            user.playSound(SoundEvents.BOOK_PAGE_TURN,0.125f, .75f+(
+                    (getUseDuration(stack,user)-remainingUseTicks)*1.25f/getUseDuration(stack,user)
                 )
             );
     }
 
     @Override
-    public ItemStack finishUsing(ItemStack stack, World world, LivingEntity user) {
+    public ItemStack finishUsingItem(ItemStack stack, Level world, LivingEntity user) {
         var id = stack.get(SpiritumContent.STORED_RITUAL);
-        if (world instanceof ServerWorld serverWorld && id != null && user instanceof ServerPlayerEntity player) {
-            var pos = user.getBlockPos().down();
-            if (!user.isSneaking() && user.raycast(player.isCreative() ? 20 : player.getBlockInteractionRange()*1.5f,0,false) instanceof BlockHitResult hit)
+        if (world instanceof ServerLevel serverWorld && id != null && user instanceof ServerPlayer player) {
+            var pos = user.blockPosition().below();
+            if (!user.isShiftKeyDown() && user.pick(player.isCreative() ? 20 : player.blockInteractionRange()*1.5f,0,false) instanceof BlockHitResult hit)
                 pos = hit.getBlockPos();
 
 
             if (RitualUtils.triggerWithCriterion(
-                SpiritumRegistries.RITUAL.get(id),
+                SpiritumRegistries.RITUAL.getValue(id),
                 serverWorld,pos, new HashSet<>(stack.getOrDefault(SpiritumContent.BOUNDED_PLAYERS, List.of())),0,player)
             ) {
                 var copy = stack.copyWithCount(1);
                 copy.remove(SpiritumContent.STORED_RITUAL);
                 copy.remove(SpiritumContent.BOUNDED_PLAYERS);
-                copy.set(DataComponentTypes.MAX_STACK_SIZE, 16);
+                copy.set(DataComponents.MAX_STACK_SIZE, 16);
 
-                InteractionEffects.offering(serverWorld,user.getEntityPos());
+                InteractionEffects.offering(serverWorld,user.position());
                 serverWorld.playSound(null,pos,
-                    SoundEvents.BLOCK_BEACON_ACTIVATE, SoundCategory.BLOCKS,3f,.25f);
-                return ItemUsage.exchangeStack(stack, player, copy);
+                    SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS,3f,.25f);
+                return ItemUtils.createFilledResult(stack, player, copy);
             }else
-                player.sendMessage(Text.translatable("message.spiritum.ritual_failed").formatted(Formatting.RED),true);
+                player.sendSystemMessage(Component.translatable("message.spiritum.ritual_failed").withStyle(ChatFormatting.RED),true);
         }
         return stack;
     }
 
     @Override
-    public ActionResult use(World world, PlayerEntity user, Hand hand) {
-        user.setCurrentHand(hand);
-        return ActionResult.CONSUME;
+    public InteractionResult use(Level world, Player user, InteractionHand hand) {
+        user.startUsingItem(hand);
+        return InteractionResult.CONSUME;
     }
 
     /*@Override

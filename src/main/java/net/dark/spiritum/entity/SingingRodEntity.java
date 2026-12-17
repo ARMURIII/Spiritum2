@@ -1,60 +1,62 @@
 package net.dark.spiritum.entity;
 
 import net.dark.spiritum.magic.resonance.Resonance;
-import net.minecraft.advancement.criterion.Criteria;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.MovementType;
-import net.minecraft.entity.attribute.DefaultAttributeContainer;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.data.DataTracker;
-import net.minecraft.entity.data.TrackedData;
-import net.minecraft.entity.data.TrackedDataHandlerRegistry;
-import net.minecraft.entity.mob.PathAwareEntity;
-import net.minecraft.registry.tag.DamageTypeTags;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.storage.ReadView;
-import net.minecraft.storage.WriteView;
-import net.minecraft.world.World;
+import net.minecraft.advancements.triggers.CriteriaTriggers;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
 
-public class SingingRodEntity extends PathAwareEntity {
-    private static final TrackedData<String> GROUP =
-            DataTracker.registerData(SingingRodEntity.class, TrackedDataHandlerRegistry.STRING);
-    private static final TrackedData<Boolean> SEALED =
-            DataTracker.registerData(SingingRodEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
+public class SingingRodEntity extends PathfinderMob {
+    private static final EntityDataAccessor<String> GROUP =
+            SynchedEntityData.defineId(SingingRodEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<Boolean> SEALED =
+            SynchedEntityData.defineId(SingingRodEntity.class, EntityDataSerializers.BOOLEAN);
     private UUID owner;
 
-    public SingingRodEntity(EntityType<? extends SingingRodEntity> type, World world) {
+    public SingingRodEntity(EntityType<? extends SingingRodEntity> type, Level world) {
         super(type, world);
-        setPersistent();
+        setPersistenceRequired();
         Resonance.watch(this);
     }
 
-    public static DefaultAttributeContainer.Builder attributes() {
+    public static AttributeSupplier.Builder attributes() {
         return createMobAttributes()
-                .add(EntityAttributes.MAX_HEALTH, 4)
-                .add(EntityAttributes.ARMOR, 10)
-                .add(EntityAttributes.MOVEMENT_SPEED, 0)
-                .add(EntityAttributes.KNOCKBACK_RESISTANCE, 1);
+                .add(Attributes.MAX_HEALTH, 4)
+                .add(Attributes.ARMOR, 10)
+                .add(Attributes.MOVEMENT_SPEED, 0)
+                .add(Attributes.KNOCKBACK_RESISTANCE, 1);
     }
 
     @Override
-    protected void initDataTracker(DataTracker.Builder builder) {
-        super.initDataTracker(builder);
-        builder.add(GROUP, "");
-        builder.add(SEALED, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(GROUP, "");
+        builder.define(SEALED, false);
     }
 
     public void assign(UUID owner, String group) {
         this.owner = owner;
-        dataTracker.set(GROUP, group);
+        entityData.set(GROUP, group);
     }
 
     public UUID owner() {
@@ -62,102 +64,102 @@ public class SingingRodEntity extends PathAwareEntity {
     }
 
     public String group() {
-        return dataTracker.get(GROUP);
+        return entityData.get(GROUP);
     }
 
     public boolean sealed() {
-        return dataTracker.get(SEALED);
+        return entityData.get(SEALED);
     }
 
     public void seal() {
-        dataTracker.set(SEALED, true);
+        entityData.set(SEALED, true);
     }
 
     @Override
     public void tick() {
-        if (getEntityWorld() instanceof ServerWorld server
+        if (level() instanceof ServerLevel server
                 && !group().isEmpty()
-                && server.getPersistentStateManager()
-                        .getOrCreate(net.dark.spiritum.magic.resonance.DissolvedRodGroups.TYPE)
+                && server.getDataStorage()
+                        .computeIfAbsent(net.dark.spiritum.magic.resonance.DissolvedRodGroups.TYPE)
                         .contains(group())) {
             discard();
             return;
         }
         setNoGravity(true);
-        setVelocity(0, 0, 0);
+        setDeltaMovement(0, 0, 0);
         super.tick();
-        setVelocity(0, 0, 0);
+        setDeltaMovement(0, 0, 0);
         Resonance.watch(this);
     }
 
     @Override
-    protected void mobTick(ServerWorld world) {
-        super.mobTick(world);
+    protected void customServerAiStep(ServerLevel world) {
+        super.customServerAiStep(world);
         getNavigation().stop();
-        setVelocity(0, 0, 0);
-        if (age % 10 == 0) Resonance.particles(world, this);
+        setDeltaMovement(0, 0, 0);
+        if (tickCount % 10 == 0) Resonance.particles(world, this);
     }
 
     @Override
-    public void onDeath(net.minecraft.entity.damage.DamageSource source) {
-        super.onDeath(source);
+    public void die(net.minecraft.world.damagesource.DamageSource source) {
+        super.die(source);
         Resonance.dissolve(this);
     }
 
     @Override
     protected @Nullable SoundEvent getHurtSound(DamageSource source) {
-        return SoundEvents.BLOCK_AMETHYST_CLUSTER_BREAK;
+        return SoundEvents.AMETHYST_BLOCK.breakSound().get().value();
     }
 
     @Override
     protected @Nullable SoundEvent getDeathSound() {
-        return SoundEvents.BLOCK_AMETHYST_BLOCK_BREAK;
+        return SoundEvents.AMETHYST_BLOCK.breakSound().get().value();
     }
 
     @Override
-    public void addDeathParticles() {
+    public void makePoofParticles() {
     }
 
     @Override
-    public boolean damage(ServerWorld world, DamageSource source, float amount) {
+    public boolean hurtServer(ServerLevel world, DamageSource source, float amount) {
         amount = Math.min(2f,amount);
-        this.despawnCounter = 0;
+        this.noActionTime = 0;
         boolean sendDamage = true;
 
-        if (this.timeUntilRegen > 10.0F && !source.isIn(DamageTypeTags.BYPASSES_COOLDOWN)) {
-            if (amount <= this.lastDamageTaken)
+        if (this.invulnerableTime > 10.0F && !source.is(DamageTypeTags.BYPASSES_COOLDOWN)) {
+            if (amount <= this.lastHurt)
                 return false;
-            this.applyDamage(world, source, amount - this.lastDamageTaken);
-            this.lastDamageTaken = amount;
+            this.actuallyHurt(world, source, amount - this.lastHurt);
+            this.lastHurt = amount;
             sendDamage = false;
         } else {
-            this.lastDamageTaken = amount;
-            this.timeUntilRegen = 20;
-            this.applyDamage(world, source, amount);
-            this.maxHurtTime = 10;
-            this.hurtTime = this.maxHurtTime;
+            this.lastHurt = amount;
+            this.invulnerableTime = 20;
+            this.actuallyHurt(world, source, amount);
+            this.hurtDuration = 10;
+            this.hurtTime = this.hurtDuration;
         }
 
         if (sendDamage)
-            world.sendEntityDamage(this, source);
+            world.broadcastDamageEvent(this, source);
 
-        if (this.isDead())
-            this.onDeath(source);
+        if (this.isDeadOrDying())
+            this.die(source);
         else if (sendDamage)
             this.playHurtSound(source);
 
-        if (source.getAttacker() instanceof ServerPlayerEntity serverPlayer)
-            Criteria.PLAYER_HURT_ENTITY.trigger(serverPlayer, this, source, amount, amount, false);
+        if (source.getEntity() instanceof ServerPlayer serverPlayer)
+            CriteriaTriggers.PLAYER_HURT_ENTITY.trigger(serverPlayer, this, source, amount, amount, false);
         return true;
     }
 
     @Override
-    public boolean isMobOrPlayer() {
+    public boolean attackable() {
         return false;
     }
 
     @Override
-    public void move(MovementType type, net.minecraft.util.math.Vec3d movement) {}
+    public void move(MoverType type, net.minecraft.world.phys.Vec3 movement) {}
 
     @Override
     public boolean isPushable() {
@@ -165,33 +167,33 @@ public class SingingRodEntity extends PathAwareEntity {
     }
 
     @Override
-    public void pushAwayFrom(Entity entity) {}
+    public void push(Entity entity) {}
 
     @Override
-    protected void pushAway(Entity entity) {}
+    protected void doPush(Entity entity) {}
 
     @Override
-    public boolean canImmediatelyDespawn(double distance) {
+    public boolean removeWhenFarAway(double distance) {
         return false;
     }
 
     @Override
-    protected void writeCustomData(WriteView view) {
-        super.writeCustomData(view);
+    protected void addAdditionalSaveData(ValueOutput view) {
+        super.addAdditionalSaveData(view);
         if (owner != null) view.putString("RodOwner", owner.toString());
         view.putString("RodGroup", group());
         view.putBoolean("RodSealed", sealed());
     }
 
     @Override
-    protected void readCustomData(ReadView view) {
-        super.readCustomData(view);
+    protected void readAdditionalSaveData(ValueInput view) {
+        super.readAdditionalSaveData(view);
         try {
-            owner = UUID.fromString(view.getString("RodOwner", ""));
+            owner = UUID.fromString(view.getStringOr("RodOwner", ""));
         } catch (IllegalArgumentException ignored) {
             owner = null;
         }
-        dataTracker.set(GROUP, view.getString("RodGroup", ""));
-        dataTracker.set(SEALED, view.getBoolean("RodSealed", false));
+        entityData.set(GROUP, view.getStringOr("RodGroup", ""));
+        entityData.set(SEALED, view.getBooleanOr("RodSealed", false));
     }
 }

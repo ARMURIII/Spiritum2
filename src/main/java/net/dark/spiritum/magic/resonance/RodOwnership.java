@@ -2,14 +2,15 @@ package net.dark.spiritum.magic.resonance;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.world.PersistentState;
-import net.minecraft.world.PersistentStateType;
-
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-public final class RodOwnership extends PersistentState {
+import net.dark.spiritum.Spiritum;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
+
+public final class RodOwnership extends SavedData {
     public record Group(String group, int count, long readyAt) {
         private static final Codec<Group> CODEC =
                 RecordCodecBuilder.create(
@@ -29,9 +30,8 @@ public final class RodOwnership extends PersistentState {
         }
     }
 
-    public static final PersistentStateType<RodOwnership> TYPE =
-            new PersistentStateType<>(
-                    "spiritum_rod_ownership",
+    public static final SavedDataType<RodOwnership> TYPE =
+            new SavedDataType<>(Spiritum.id("spiritum_rod_ownership"),
                     RodOwnership::new,
                     Codec.unboundedMap(Codec.STRING, Group.CODEC)
                             .xmap(RodOwnership::new, state -> state.groups),
@@ -52,6 +52,6 @@ public final class RodOwnership extends PersistentState {
 
     public void put(UUID owner, Group group) {
         groups.put(owner.toString(), group);
-        markDirty();
+        setDirty();
     }
 }

@@ -3,45 +3,45 @@ package net.dark.spiritum.item;
 import net.dark.spiritum.advancement.SpiritumCriteria;
 import net.dark.spiritum.magic.ring.RingMagic;
 import net.dark.spiritum.registry.SpiritumEntities;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.SpawnReason;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.consume.UseAction;
-import net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.world.World;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemUseAnimation;
+import net.minecraft.world.level.Level;
 
 public class PoppetItem extends GemSocketItem {
     @Override
-    public ActionResult use(World world, PlayerEntity user, Hand hand) {
-        ItemStack stack = user.getStackInHand(hand);
+    public InteractionResult use(Level world, Player user, InteractionHand hand) {
+        ItemStack stack = user.getItemInHand(hand);
         if (SpiritBinding.socket(stack).isEmpty()) return super.use(world, user, hand);
-        user.setCurrentHand(hand);
-        return ActionResult.CONSUME;
+        user.startUsingItem(hand);
+        return InteractionResult.CONSUME;
     }
 
     @Override
     protected SoundEvent placeSound() {
-        return SoundEvents.ITEM_BUNDLE_INSERT_FAIL;
+        return SoundEvents.BUNDLE_INSERT_FAIL;
     }
 
     @Override
-    public int getMaxUseTime(ItemStack stack, LivingEntity user) {
+    public int getUseDuration(ItemStack stack, LivingEntity user) {
         return 72000;
     }
 
     @Override
-    public UseAction getUseAction(ItemStack stack) {
-        return UseAction.BOW;
+    public ItemUseAnimation getUseAnimation(ItemStack stack) {
+        return ItemUseAnimation.BOW;
     }
 
     @Override
-    public boolean isUsedOnRelease(ItemStack stack) {
+    public boolean useOnRelease(ItemStack stack) {
         return true;
     }
 
@@ -50,37 +50,37 @@ public class PoppetItem extends GemSocketItem {
     }
 
     @Override
-    public boolean onStoppedUsing(
-            ItemStack stack, World world, LivingEntity entity, int remainingUseTicks) {
-        if (world.isClient()
-                || !(entity instanceof PlayerEntity user)
+    public boolean releaseUsing(
+            ItemStack stack, Level world, LivingEntity entity, int remainingUseTicks) {
+        if (world.isClientSide()
+                || !(entity instanceof Player user)
                 || SpiritBinding.socket(stack).isEmpty()) return false;
-        float speed = throwSpeed(getMaxUseTime(stack, user) - remainingUseTicks);
-        var doll = SpiritumEntities.POPPET.create(world, SpawnReason.TRIGGERED);
+        float speed = throwSpeed(getUseDuration(stack, user) - remainingUseTicks);
+        var doll = SpiritumEntities.POPPET.create(world, EntitySpawnReason.TRIGGERED);
         if (doll == null) return false;
-        var direction = user.getRotationVec(1);
-        var pos = user.getEyePos().add(direction.multiply(.6));
-        doll.setPosition(pos);
-        doll.launch(stack, user, direction.multiply(speed).add(user.getVelocity().multiply(.3)));
-        if (!world.isSpaceEmpty(doll, doll.getBoundingBox()) || !world.spawnEntity(doll))
+        var direction = user.getViewVector(1);
+        var pos = user.getEyePosition().add(direction.scale(.6));
+        doll.setPos(pos);
+        doll.launch(stack, user, direction.scale(speed).add(user.getDeltaMovement().scale(.3)));
+        if (!world.noCollision(doll, doll.getBoundingBox()) || !world.addFreshEntity(doll))
             return false;
         var target =
                 SpiritBinding.player(SpiritBinding.socket(stack))
-                        .map(id -> world.getServer().getPlayerManager().getPlayer(id))
+                        .map(id -> world.getServer().getPlayerList().getPlayer(id))
                         .orElse(null);
         if (target != null && target.isAlive() && !RingMagic.warded(target)) {
-            target.addVelocity(direction.multiply(speed).multiply(1.5));
-            target.velocityDirty = true;
-            target.networkHandler.sendPacket(new EntityVelocityUpdateS2CPacket(target));
+            target.push(direction.scale(speed).scale(1.5));
+            target.needsSync = true;
+            target.connection.send(new ClientboundSetEntityMotionPacket(target));
         }
-        user.getItemCooldownManager().set(stack, 10);
-        stack.decrement(1);
-        if (user instanceof ServerPlayerEntity serverPlayer)
+        user.getCooldowns().addCooldown(stack, 10);
+        stack.shrink(1);
+        if (user instanceof ServerPlayer serverPlayer)
             SpiritumCriteria.POPPET.trigger(serverPlayer);
         return true;
     }
 
-    public PoppetItem(Settings settings) {
+    public PoppetItem(Properties settings) {
         super(settings);
     }
 

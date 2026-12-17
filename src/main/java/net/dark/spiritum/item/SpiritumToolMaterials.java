@@ -1,9 +1,9 @@
 package net.dark.spiritum.item;
 
-import net.minecraft.item.ToolMaterial;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.tag.TagKey;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.ToolMaterial;
 
 public final class SpiritumToolMaterials {
     public static final ToolMaterial HEXBLADE = material(ToolMaterial.IRON, "hexblade_repairs");
@@ -19,6 +19,6 @@ public final class SpiritumToolMaterials {
                 base.speed(),
                 base.attackDamageBonus(),
                 base.enchantmentValue(),
-                TagKey.of(RegistryKeys.ITEM, Identifier.of("spiritum", repairTag)));
+                TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("spiritum", repairTag)));
     }
 }

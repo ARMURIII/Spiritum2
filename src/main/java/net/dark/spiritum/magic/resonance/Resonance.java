@@ -4,63 +4,62 @@ import net.dark.spiritum.entity.SingingRodEntity;
 import net.dark.spiritum.registry.SpiritumContent;
 import net.dark.spiritum.registry.SpiritumEntities;
 import net.dark.spiritum.registry.SpiritumParticles;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.SpawnReason;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.ItemUsageContext;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.text.Text;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import java.util.*;
 
 public final class Resonance {
-    private static final Map<World, Set<Integer>> LOADED_RODS =
+    private static final Map<Level, Set<Integer>> LOADED_RODS =
             Collections.synchronizedMap(new WeakHashMap<>());
 
     private Resonance() {}
 
     public static void watch(SingingRodEntity rod) {
         LOADED_RODS
-                .computeIfAbsent(rod.getEntityWorld(), world -> new HashSet<>())
+                .computeIfAbsent(rod.level(), world -> new HashSet<>())
                 .add(rod.getId());
     }
 
     public static boolean enabled(ItemStack stack) {
-        return stack.isOf(SpiritumContent.RETROSONUS) && !stack.isEmpty();
+        return stack.is(SpiritumContent.RETROSONUS) && !stack.isEmpty();
     }
 
     public static void dissolve(SingingRodEntity broken) {
-        if (broken.getEntityWorld().isClient() || broken.group().isEmpty()) return;
-        ((ServerWorld) broken.getEntityWorld())
-                .getPersistentStateManager()
-                .getOrCreate(DissolvedRodGroups.TYPE)
+        if (broken.level().isClientSide() || broken.group().isEmpty()) return;
+        ((ServerLevel) broken.level())
+                .getDataStorage()
+                .computeIfAbsent(DissolvedRodGroups.TYPE)
                 .add(broken.group());
-        Set<Integer> ids = LOADED_RODS.get(broken.getEntityWorld());
+        Set<Integer> ids = LOADED_RODS.get(broken.level());
         if (ids == null) return;
         for (int id : new ArrayList<>(ids)) {
-            var entity = broken.getEntityWorld().getEntityById(id);
+            var entity = broken.level().getEntity(id);
             if (entity instanceof SingingRodEntity rod && rod.group().equals(broken.group()))
                 rod.discard();
         }
     }
 
-    private static List<SingingRodEntity> nearby(World world, Box area) {
+    private static List<SingingRodEntity> nearby(Level world, AABB area) {
         Set<Integer> ids = LOADED_RODS.get(world);
         if (ids == null || ids.isEmpty()) return List.of();
-        Box bounds = area.expand(200);
+        AABB bounds = area.inflate(200);
         List<SingingRodEntity> result = new ArrayList<>();
         ids.removeIf(
                 id -> {
-                    var entity = world.getEntityById(id);
+                    var entity = world.getEntity(id);
                     if (!(entity instanceof SingingRodEntity rod) || rod.isRemoved()) return true;
                     if (rod.isAlive() && bounds.intersects(rod.getBoundingBox())) result.add(rod);
                     return false;
@@ -68,23 +67,23 @@ public final class Resonance {
         return result;
     }
 
-    public static ActionResult place(ItemUsageContext context) {
+    public static InteractionResult place(UseOnContext context) {
         var player = context.getPlayer();
-        if (player == null) return ActionResult.PASS;
-        if (player.getItemCooldownManager().isCoolingDown(context.getStack()))
-            return ActionResult.FAIL;
-        if (!(context.getWorld() instanceof ServerWorld world)) return ActionResult.SUCCESS;
-        if (context.getSide() == Direction.DOWN
-                || !player.canModifyBlocks()
-                || !world.canEntityModifyAt(player, context.getBlockPos()))
-            return ActionResult.FAIL;
-        BlockPos block = context.getBlockPos();
-        Vec3d hit = context.getHitPos();
+        if (player == null) return InteractionResult.PASS;
+        if (player.getCooldowns().isOnCooldown(context.getItemInHand()))
+            return InteractionResult.FAIL;
+        if (!(context.getLevel() instanceof ServerLevel world)) return InteractionResult.SUCCESS;
+        if (context.getClickedFace() == Direction.DOWN
+                || !player.mayBuild()
+                || !world.mayInteract(player, context.getClickedPos()))
+            return InteractionResult.FAIL;
+        BlockPos block = context.getClickedPos();
+        Vec3 hit = context.getClickLocation();
         double surface =
                 world
                         .getBlockState(block)
                         .getCollisionShape(world, block)
-                        .getBoundingBoxes()
+                        .toAabbs()
                         .stream()
                         .filter(
                                 box ->
@@ -95,33 +94,33 @@ public final class Resonance {
                         .mapToDouble(box -> box.maxY)
                         .max()
                         .orElse(Double.NaN);
-        if (!Double.isFinite(surface)) return ActionResult.FAIL;
-        Vec3d position = new Vec3d(hit.x, block.getY() + surface, hit.z);
-        var rod = SpiritumEntities.SINGING_ROD.create(world, SpawnReason.TRIGGERED);
-        if (rod == null) return ActionResult.FAIL;
-        rod.refreshPositionAndAngles(position.x, position.y, position.z, 0, 0);
-        if (!world.isSpaceEmpty(rod, rod.getBoundingBox())) return ActionResult.FAIL;
+        if (!Double.isFinite(surface)) return InteractionResult.FAIL;
+        Vec3 position = new Vec3(hit.x, block.getY() + surface, hit.z);
+        var rod = SpiritumEntities.SINGING_ROD.create(world, EntitySpawnReason.TRIGGERED);
+        if (rod == null) return InteractionResult.FAIL;
+        rod.snapTo(position.x, position.y, position.z, 0, 0);
+        if (!world.noCollision(rod, rod.getBoundingBox())) return InteractionResult.FAIL;
         var candidates = nearby(world, rod.getBoundingBox());
-        if (candidates.stream().anyMatch(r -> r.squaredDistanceTo(position) < 1))
-            return ActionResult.FAIL;
+        if (candidates.stream().anyMatch(r -> r.distanceToSqr(position) < 1))
+            return InteractionResult.FAIL;
         var ownership =
                 world.getServer()
-                        .getOverworld()
-                        .getPersistentStateManager()
-                        .getOrCreate(RodOwnership.TYPE);
-        var previous = ownership.get(player.getUuid());
-        long now = world.getServer().getOverworld().getTime();
-        if (previous != null && previous.readyAt() > now) return ActionResult.FAIL;
+                        .overworld()
+                        .getDataStorage()
+                        .computeIfAbsent(RodOwnership.TYPE);
+        var previous = ownership.get(player.getUUID());
+        long now = world.getServer().overworld().getGameTime();
+        if (previous != null && previous.readyAt() > now) return InteractionResult.FAIL;
         List<SingingRodEntity> group = new ArrayList<>();
-        for (var otherWorld : world.getServer().getWorlds()) {
+        for (var otherWorld : world.getServer().getAllLevels()) {
             for (int entityId : new ArrayList<>(LOADED_RODS.getOrDefault(otherWorld, Set.of()))) {
-                var entity = otherWorld.getEntityById(entityId);
+                var entity = otherWorld.getEntity(entityId);
                 if (entity instanceof SingingRodEntity other
                         && other.isAlive()
-                        && player.getUuid().equals(other.owner())
+                        && player.getUUID().equals(other.owner())
                         && !otherWorld
-                                .getPersistentStateManager()
-                                .getOrCreate(DissolvedRodGroups.TYPE)
+                                .getDataStorage()
+                                .computeIfAbsent(DissolvedRodGroups.TYPE)
                                 .contains(other.group())) {
                     if (previous == null || previous.group().equals(other.group()))
                         group.add(other);
@@ -130,10 +129,10 @@ public final class Resonance {
         }
         boolean dissolved = false;
         if (previous != null) {
-            for (var otherWorld : world.getServer().getWorlds()) {
+            for (var otherWorld : world.getServer().getAllLevels()) {
                 if (otherWorld
-                        .getPersistentStateManager()
-                        .getOrCreate(DissolvedRodGroups.TYPE)
+                        .getDataStorage()
+                        .computeIfAbsent(DissolvedRodGroups.TYPE)
                         .contains(previous.group())) {
                     dissolved = true;
                     break;
@@ -145,85 +144,85 @@ public final class Resonance {
                         || previous != null && previous.complete()
                         || group.size()>=4;
         if (!replace && previous != null && group.size() < previous.count())
-            return ActionResult.FAIL;
+            return InteractionResult.FAIL;
         if (!replace && group.stream().anyMatch(
-            r -> r.getEntityWorld() != world || r.squaredDistanceTo(position) > 96*96 || Math.abs(r.getY() - position.y) > 4
+            r -> r.level() != world || r.distanceToSqr(position) > 96*96 || Math.abs(r.getY() - position.y) > 4
             )
         ) {
-            player.sendMessage(Text.translatable("message.spiritum.resonance_shape"), true);
-            return ActionResult.FAIL;
+            player.sendOverlayMessage(Component.translatable("message.spiritum.resonance_shape"));
+            return InteractionResult.FAIL;
         }
 
         var oldRods = new ArrayList<>(group);
         if (replace) group = List.of();
 
         String id = group.isEmpty() ? UUID.randomUUID().toString() : group.getFirst().group();
-        rod.assign(player.getUuid(), id);
+        rod.assign(player.getUUID(), id);
         List<SingingRodEntity> completed = new ArrayList<>(group);
         completed.add(rod);
         if (completed.size() == 4 && polygon(completed,2).isEmpty()) {
-            player.sendMessage(Text.translatable("message.spiritum.resonance_shape"), true);
-            return ActionResult.FAIL;
+            player.sendOverlayMessage(Component.translatable("message.spiritum.resonance_shape"));
+            return InteractionResult.FAIL;
         }
-        if (!world.spawnEntity(rod)) return ActionResult.FAIL;
+        if (!world.addFreshEntity(rod)) return InteractionResult.FAIL;
         if (replace) {
             if (previous != null) {
-                for (var otherWorld : world.getServer().getWorlds())
+                for (var otherWorld : world.getServer().getAllLevels())
                     otherWorld
-                            .getPersistentStateManager()
-                            .getOrCreate(DissolvedRodGroups.TYPE)
+                            .getDataStorage()
+                            .computeIfAbsent(DissolvedRodGroups.TYPE)
                             .add(previous.group());
             }
             oldRods.forEach(Resonance::dissolve);
         }
         watch(rod);
         ownership.put(
-                player.getUuid(),
+                player.getUUID(),
                 new RodOwnership.Group(
                         id, completed.size(), completed.size() == 4 ? now + 300 : now + 30));
         if (completed.size() > 2)
             completed.forEach(SingingRodEntity::seal);
-        player.getItemCooldownManager().set(context.getStack(), completed.size() == 4 ? 300 : 30);
-        context.getStack()
-                .damage(
+        player.getCooldowns().addCooldown(context.getItemInHand(), completed.size() == 4 ? 300 : 30);
+        context.getItemInHand()
+                .hurtAndBreak(
                         1,
                         player,
-                        context.getHand() == Hand.MAIN_HAND
+                        context.getHand() == InteractionHand.MAIN_HAND
                                 ? EquipmentSlot.MAINHAND
                                 : EquipmentSlot.OFFHAND);
         world.playSound(
                 null,
-                rod.getBlockPos(),
-                net.minecraft.sound.SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME,
-                net.minecraft.sound.SoundCategory.PLAYERS,
+                rod.blockPosition(),
+                net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
+                net.minecraft.sounds.SoundSource.PLAYERS,
                 1,
                 completed.size() * .2f + .6f);
-        return ActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 
-    public static ActionResult dissolve(ItemUsageContext context) {
+    public static InteractionResult dissolve(UseOnContext context) {
         var player = context.getPlayer();
-        if (player == null) return ActionResult.PASS;
-        if (!(context.getWorld() instanceof ServerWorld world))
-            return ActionResult.SUCCESS;
+        if (player == null) return InteractionResult.PASS;
+        if (!(context.getLevel() instanceof ServerLevel world))
+            return InteractionResult.SUCCESS;
         var ownership =
                 world.getServer()
-                        .getOverworld()
-                        .getPersistentStateManager()
-                        .getOrCreate(RodOwnership.TYPE);
-        var previous = ownership.get(player.getUuid());
-        long now = world.getServer().getOverworld().getTime();
-        if (previous != null && previous.readyAt() > now) return ActionResult.FAIL;
+                        .overworld()
+                        .getDataStorage()
+                        .computeIfAbsent(RodOwnership.TYPE);
+        var previous = ownership.get(player.getUUID());
+        long now = world.getServer().overworld().getGameTime();
+        if (previous != null && previous.readyAt() > now) return InteractionResult.FAIL;
         List<SingingRodEntity> group = new ArrayList<>();
-        for (var otherWorld : world.getServer().getWorlds()) {
+        for (var otherWorld : world.getServer().getAllLevels()) {
             for (int entityId : new ArrayList<>(LOADED_RODS.getOrDefault(otherWorld, Set.of()))) {
-                var entity = otherWorld.getEntityById(entityId);
+                var entity = otherWorld.getEntity(entityId);
                 if (entity instanceof SingingRodEntity other
                         && other.isAlive()
-                        && player.getUuid().equals(other.owner())
+                        && player.getUUID().equals(other.owner())
                         && !otherWorld
-                                .getPersistentStateManager()
-                                .getOrCreate(DissolvedRodGroups.TYPE)
+                                .getDataStorage()
+                                .computeIfAbsent(DissolvedRodGroups.TYPE)
                                 .contains(other.group())) {
                     if (previous == null || previous.group().equals(other.group()))
                         group.add(other);
@@ -231,26 +230,26 @@ public final class Resonance {
             }
         }
         if (previous != null) {
-            for (var otherWorld : world.getServer().getWorlds())
+            for (var otherWorld : world.getServer().getAllLevels())
                 otherWorld
-                    .getPersistentStateManager()
-                    .getOrCreate(DissolvedRodGroups.TYPE)
+                    .getDataStorage()
+                    .computeIfAbsent(DissolvedRodGroups.TYPE)
                     .add(previous.group());
         }
         group.forEach(Resonance::dissolve);
 
-        player.getItemCooldownManager().set(context.getStack(), 300);
+        player.getCooldowns().addCooldown(context.getItemInHand(), 300);
 
-        return ActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 
-    public static List<Vec3d> polygon(List<SingingRodEntity> rods, int limit) {
+    public static List<Vec3> polygon(List<SingingRodEntity> rods, int limit) {
         if (rods.size() <= limit) return List.of();
         double x = rods.stream().mapToDouble(Entity::getX).average().orElse(0);
         double z = rods.stream().mapToDouble(Entity::getZ).average().orElse(0);
         var points =
                 rods.stream()
-                        .map(Entity::getEntityPos)
+                        .map(Entity::position)
                         .sorted(Comparator.comparingDouble(p -> Math.atan2(p.z - z, p.x - x)))
                         .toList();
         /*for (int i = 0; i < 4; i++)
@@ -259,27 +258,27 @@ public final class Resonance {
         return points;
     }
 
-    private static double cross(Vec3d a, Vec3d b, Vec3d p) {
+    private static double cross(Vec3 a, Vec3 b, Vec3 p) {
         return (b.x - a.x) * (p.z - a.z) - (b.z - a.z) * (p.x - a.x);
     }
 
-    private static boolean inside(List<Vec3d> polygon, Vec3d point) {
+    private static boolean inside(List<Vec3> polygon, Vec3 point) {
         for (int i = 0; i < polygon.size(); i++)
             if (cross(polygon.get(i), polygon.get((i + 1) % polygon.size()), point) < -1E-4) return false;
         return true;
     }
 
-    public static Vec3d constrain(Entity entity, Vec3d movement) {
-        if (!(entity instanceof LivingEntity) && !entity.hasPassengers()
+    public static Vec3 constrain(Entity entity, Vec3 movement) {
+        if (!(entity instanceof LivingEntity) && !entity.isVehicle()
                 || entity.isSpectator()
-                || entity.noClip
-                || movement.horizontalLengthSquared() < 1E-8) return movement;
+                || entity.noPhysics
+                || movement.horizontalDistanceSqr() < 1E-8) return movement;
         var groups = new HashMap<String, List<SingingRodEntity>>();
-        for (var rod : nearby(entity.getEntityWorld(), entity.getBoundingBox()))
+        for (var rod : nearby(entity.level(), entity.getBoundingBox()))
             if (rod.sealed() && !rod.group().isEmpty())
                 groups.computeIfAbsent(rod.group(), id -> new ArrayList<>()).add(rod);
-        var polygons = new ArrayList<List<Vec3d>>();
-        Vec3d start = entity.getEntityPos();
+        var polygons = new ArrayList<List<Vec3>>();
+        Vec3 start = entity.position();
         for (var rods : groups.values()) {
             var polygon = polygon(rods,2);
             if (polygon.isEmpty()) continue;
@@ -291,7 +290,7 @@ public final class Resonance {
         return constrain(polygons,start,movement);
     }
 
-    public static Vec3d constrain(List<List<Vec3d>> polygons, Vec3d pos, Vec3d vel) {
+    public static Vec3 constrain(List<List<Vec3>> polygons, Vec3 pos, Vec3 vel) {
         double px = pos.x;
         double pz = pos.z;
         double remX = vel.x;
@@ -310,11 +309,11 @@ public final class Resonance {
             double bestNx = 0;
             double bestNz = 0;
 
-            for (List<Vec3d> poly : polygons) {
+            for (List<Vec3> poly : polygons) {
                 int n = poly.size();
                 for (int vertex = 0; vertex < n; vertex++) {
-                    Vec3d a = poly.get(vertex);
-                    Vec3d b = poly.get((vertex + 1) % n);
+                    Vec3 a = poly.get(vertex);
+                    Vec3 b = poly.get((vertex + 1) % n);
                     double[] hit = sweepAgainstEdge(px, pz, remX, remZ, a.x, a.z, b.x, b.z);
                     if (hit != null && hit[0] < bestT) {
                         bestT = hit[0];
@@ -355,7 +354,7 @@ public final class Resonance {
             count++;
         }
 
-        return new Vec3d(totalX, vel.y, totalZ);
+        return new Vec3(totalX, vel.y, totalZ);
     }
     private static double[] sweepAgainstEdge(double px, double pz, double dx, double dz,
                                              double ax, double az, double bx, double bz) {
@@ -433,7 +432,7 @@ public final class Resonance {
         return new double[]{0.0, penNx, penNz};
     }
 
-    public static void particles(ServerWorld world, SingingRodEntity rod) {
+    public static void particles(ServerLevel world, SingingRodEntity rod) {
         var rods =
                 nearby(world, rod.getBoundingBox()).stream()
                         .filter(r -> r.group().equals(rod.group()))
@@ -442,14 +441,14 @@ public final class Resonance {
         var polygon = polygon(rods,1);
         if (polygon.isEmpty()) return;
         for (int i = 0; i < polygon.size(); i++) {
-            Vec3d a = polygon.get(i), b = polygon.get((i + 1) % polygon.size());
+            Vec3 a = polygon.get(i), b = polygon.get((i + 1) % polygon.size());
             int steps = Math.clamp((int) a.distanceTo(b) * 2L, 2, 32);
             for (int j = 0; j <= steps; j++) {
-                Vec3d p = a.lerp(b, (double) j / steps);
-                world.spawnParticles(
+                Vec3 p = a.lerp(b, (double) j / steps);
+                world.sendParticles(
                         SpiritumParticles.RETROSONUS,
                         p.x,
-                        p.y + ((double) world.getTime() / 10 % 4),
+                        p.y + ((double) world.getGameTime() / 10 % 4),
                         p.z,
                         1,
                         0,

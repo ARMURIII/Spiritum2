@@ -11,12 +11,6 @@
   "environment": "*",
   "mixins": ["spiritum.mixins.json"],
   "entrypoints": {
-    "jei_mod_plugin": [
-      "net.dark.spiritum.client.compat.SpiritumJeiPlugin"
-    ],
-    "emi": [
-      "net.dark.spiritum.client.compat.SpiritumEmiPlugin"
-    ],
     "client": [
       "net.dark.spiritum.client.SpiritumClient"
     ],
@@ -29,5 +23,6 @@
     "fabric-api": "*",
     "minecraft": "${minecraft_version}",
     "java": ">=21"
-  }
+  },
+  "accessWidener": "spiritum.accesswidener"
 }

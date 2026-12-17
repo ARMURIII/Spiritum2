@@ -1,15 +1,14 @@
 package net.dark.spiritum.magic.ritual.rites;
 
 import net.dark.spiritum.registry.SpiritumRegistries;
-import net.minecraft.block.Blocks;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.recipe.Ingredient;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.dynamic.Range;
-import net.minecraft.util.math.BlockPos;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.InclusiveRange;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.level.block.Blocks;
 import java.util.*;
 
 public abstract class Ritual {
@@ -27,14 +26,14 @@ public abstract class Ritual {
             if (!stack.isEmpty()) counts.merge(stack.getItem(), stack.getCount(), Integer::sum);
         return offerings().entrySet().stream()
             .allMatch(e -> counts.entrySet().stream()
-                .filter(i->e.getKey().test(i.getKey().getDefaultStack().copyWithCount(i.getValue())))
+                .filter(i->e.getKey().test(i.getKey().getDefaultInstance().copyWithCount(i.getValue())))
                 .findFirst().map(Map.Entry::getValue).orElse(0) >= e.getValue());
     }
 
     public boolean validateCandles(List<Integer> candles) {
         return candles().entrySet().stream().allMatch(e-> (e.getKey()==4 &&
             candles.stream().filter(i-> Objects.equals(i, e.getKey())).toList().size() >= e.getValue().minInclusive()) ||
-            e.getValue().contains(candles.stream().filter(i-> Objects.equals(i, e.getKey())).toList().size())
+            e.getValue().isValueInRange(candles.stream().filter(i-> Objects.equals(i, e.getKey())).toList().size())
         );
     }
 
@@ -50,7 +49,7 @@ public abstract class Ritual {
                     if (!remainder.isEmpty())
                         offers.add(remainder.copyWithCount(take));
 
-                    stack.decrement(take);
+                    stack.shrink(take);
                     needed -= take;
                     if (needed == 0) break;
                 }
@@ -67,7 +66,7 @@ public abstract class Ritual {
                 type = e.getValue();
                 count = 0;
             }
-            if (count > candles().getOrDefault(e.getValue(),new Range<>(Integer.MIN_VALUE)).maxInclusive())
+            if (count > candles().getOrDefault(e.getValue(),new InclusiveRange<>(Integer.MIN_VALUE)).maxInclusive())
                 continue;
 
             order.add(e.getKey());
@@ -77,23 +76,23 @@ public abstract class Ritual {
     }
 
     public static ItemStack getRemainder(ItemStack stack) {
-        var remainder = stack.getRecipeRemainder();
-        if (stack.isOf(Blocks.SPONGE.asItem()))
-            remainder = Blocks.WET_SPONGE.asItem().getDefaultStack();
+        var remainder = stack;
+        if (stack.is(Blocks.SPONGE.asItem()))
+            remainder = Blocks.WET_SPONGE.asItem().getDefaultInstance();
         return remainder;
     }
 
     public Identifier id() {
-        return SpiritumRegistries.RITUAL.getId(this);
+        return SpiritumRegistries.RITUAL.getKey(this);
     }
 
     public abstract ItemStack result();
 
     public abstract Map<Ingredient,Integer> offerings();
 
-    public abstract Map<Integer,Range<Integer>> candles();
+    public abstract Map<Integer,InclusiveRange<Integer>> candles();
 
     public abstract boolean persistent();
 
-    public abstract boolean tick(ServerWorld world, BlockPos pos, Set<UUID> bounded, int elapsed);
+    public abstract boolean tick(ServerLevel world, BlockPos pos, Set<UUID> bounded, int elapsed);
 }

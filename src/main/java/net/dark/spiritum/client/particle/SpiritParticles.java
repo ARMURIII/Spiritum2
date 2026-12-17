@@ -4,16 +4,15 @@ import net.dark.spiritum.block.entity.PedestalBlockEntity;
 import net.dark.spiritum.client.AnimationAngles;
 import net.dark.spiritum.registry.SpiritumParticles;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.particle.v1.ParticleFactoryRegistry;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.particle.BillboardParticle;
-import net.minecraft.client.particle.BillboardParticleSubmittable;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.texture.Sprite;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
-
+import net.fabricmc.fabric.api.client.particle.v1.ParticleProviderRegistry;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.particle.SingleQuadParticle;
+import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -21,17 +20,17 @@ public final class SpiritParticles {
     private record SigilKey(BlockPos pedestal, String texture) {}
 
     private static final Map<SigilKey, SpiritParticle> sigils = new HashMap<>();
-    private static ClientWorld sigilWorld;
+    private static ClientLevel sigilWorld;
 
     public static void initialize() {
         ClientTickEvents.END_CLIENT_TICK.register(
                 client -> {
-                    if (sigilWorld != client.world) {
+                    if (sigilWorld != client.level) {
                         sigils.clear();
-                        sigilWorld = client.world;
+                        sigilWorld = client.level;
                     }
                 });
-        var factories = ParticleFactoryRegistry.getInstance();
+        var factories = ParticleProviderRegistry.getInstance();
         factories.register(
                 SpiritumParticles.RETROSONUS,
                 sprites ->
@@ -41,7 +40,7 @@ public final class SpiritParticles {
                                         x,
                                         y,
                                         z,
-                                        sprites.getSprite(random),
+                                        sprites.get(random),
                                         "retrosonus_particle",
                                         false,
                                         true));
@@ -50,7 +49,7 @@ public final class SpiritParticles {
                 sprites ->
                         (type, world, x, y, z, nx, ny, nz, random) ->
                                 new DominionRune(
-                                        world, x, y, z, sprites.getSprite(random), nx, ny, nz));
+                                        world, x, y, z, sprites.get(random), nx, ny, nz));
         factories.register(
                 SpiritumParticles.HEXFLAME,
                 sprites ->
@@ -60,7 +59,7 @@ public final class SpiritParticles {
                                         x,
                                         y,
                                         z,
-                                        sprites.getSprite(random),
+                                        sprites.get(random),
                                         "hexflame_particle",
                                         false,
                                         false));
@@ -73,7 +72,7 @@ public final class SpiritParticles {
                                         x,
                                         y,
                                         z,
-                                        sprites.getSprite(random),
+                                        sprites.get(random),
                                         "big_hexflame_particle",
                                         false,
                                         true));
@@ -87,17 +86,17 @@ public final class SpiritParticles {
                                             x,
                                             y,
                                             z,
-                                            sprites.getSprite(random),
+                                            sprites.get(random),
                                             sigil.getKey() + "_rite"));
     }
 
     private static SpiritParticle sigilParticle(
-            ClientWorld world, double x, double y, double z, Sprite sprite, String texture) {
+            ClientLevel world, double x, double y, double z, TextureAtlasSprite sprite, String texture) {
         if (sigilWorld != world) {
             sigils.clear();
             sigilWorld = world;
         }
-        var key = new SigilKey(BlockPos.ofFloored(x, y - 2, z), texture);
+        var key = new SigilKey(BlockPos.containing(x, y - 2, z), texture);
         var existing = sigils.get(key);
         if (existing != null && existing.isAlive()) {
             existing.refresh();
@@ -109,16 +108,16 @@ public final class SpiritParticles {
         return particle;
     }
 
-    private static final class DominionRune extends BillboardParticle {
+    private static final class DominionRune extends SingleQuadParticle {
         private final org.joml.Quaternionf rotation;
-        private final RenderType renderType = SpiritParticleShaders.type("dominion_rune", false);
+        private final Layer renderType = SpiritParticleShaders.type("dominion_rune", false);
 
         DominionRune(
-                ClientWorld world,
+                ClientLevel world,
                 double x,
                 double y,
                 double z,
-                Sprite sprite,
+                TextureAtlasSprite sprite,
                 double nx,
                 double ny,
                 double nz) {
@@ -128,29 +127,29 @@ public final class SpiritParticles {
             rotation =
                     new org.joml.Quaternionf()
                             .rotationTo(new org.joml.Vector3f(0, 0, 1), normal.normalize());
-            maxAge = 20;
-            scale = .3f;
-            collidesWithWorld = false;
-            velocityX = velocityY = velocityZ = 0;
-            MinecraftClient.getInstance()
+            lifetime = 20;
+            quadSize = .3f;
+            hasPhysics = false;
+            xd = yd = zd = 0;
+            Minecraft.getInstance()
                     .getTextureManager()
                     .getTexture(renderType.textureAtlasLocation());
         }
 
         @Override
-        public Rotator getRotator() {
+        public FacingCameraMode getFacingCameraMode() {
             return (orientation, camera, delta) -> orientation.set(rotation);
         }
 
         @Override
-        protected RenderType getRenderType() {
+        protected Layer getLayer() {
             return renderType;
         }
     }
 
-    private static final class SpiritParticle extends BillboardParticle {
+    private static final class SpiritParticle extends SingleQuadParticle {
         private final boolean sigil;
-        private final RenderType coreType, bloomType;
+        private final Layer coreType, bloomType;
         private boolean bloomPass;
         private SigilKey sigilKey;
         private float lastAlpha = 1;
@@ -160,11 +159,11 @@ public final class SpiritParticles {
         }
 
         SpiritParticle(
-                ClientWorld world,
+                ClientLevel world,
                 double x,
                 double y,
                 double z,
-                Sprite sprite,
+                TextureAtlasSprite sprite,
                 String texture,
                 boolean sigil,
                 boolean strong) {
@@ -173,16 +172,16 @@ public final class SpiritParticles {
             coreType = SpiritParticleShaders.type(texture, false);
             bloomType = SpiritParticleShaders.type(texture, true);
             // Upload before drawing: first-use texture uploads cannot run inside a render pass.
-            MinecraftClient.getInstance()
+            Minecraft.getInstance()
                     .getTextureManager()
                     .getTexture(coreType.textureAtlasLocation());
-            scale = sigil ? .7f : strong ? .12f : .075f;
-            maxAge = sigil ? 20 : 12;
-            velocityY = sigil ? 0 : .012;
-            collidesWithWorld = false;
+            quadSize = sigil ? .7f : strong ? .12f : .075f;
+            lifetime = sigil ? 20 : 12;
+            yd = sigil ? 0 : .012;
+            hasPhysics = false;
             alpha = 1;
-            zRotation = sigil ? AnimationAngles.sigil(world.getTime()) : 0;
-            lastZRotation = zRotation;
+            roll = sigil ? AnimationAngles.sigil(world.getGameTime()) : 0;
+            oRoll = roll;
         }
 
         @Override
@@ -190,70 +189,70 @@ public final class SpiritParticles {
             lastAlpha = alpha;
             super.tick();
             if (sigil) {
-                if (!(world.getBlockEntity(sigilKey.pedestal())
+                if (!(level.getBlockEntity(sigilKey.pedestal())
                                 instanceof PedestalBlockEntity pedestal)
                         || pedestal.getActiveRitual().isEmpty()) {
-                    markDead();
+                    remove();
                     return;
                 }
-                lastZRotation = zRotation;
-                zRotation += .008f;
-            } else alpha = 1 - (float) age / maxAge;
+                oRoll = roll;
+                roll += .008f;
+            } else alpha = 1 - (float) age / lifetime;
         }
 
         @Override
-        public void markDead() {
-            super.markDead();
+        public void remove() {
+            super.remove();
             if (sigilKey != null) sigils.remove(sigilKey, this);
         }
 
         @Override
-        public Rotator getRotator() {
-            return Rotator.ALL_AXIS;
+        public FacingCameraMode getFacingCameraMode() {
+            return FacingCameraMode.LOOKAT_XYZ;
         }
 
         @Override
-        public void render(BillboardParticleSubmittable submit, Camera camera, float delta) {
-            float originalScale = scale;
+        public void extract(QuadParticleRenderState submit, Camera camera, float delta) {
+            float originalScale = quadSize;
             float originalAlpha = alpha;
-            alpha = MathHelper.lerp(delta, lastAlpha, alpha);
+            alpha = Mth.lerp(delta, lastAlpha, alpha);
             // Pad the plane for a Gaussian blur outside the artwork's silhouette.
             bloomPass = true;
-            scale = originalScale * 2;
-            super.render(submit, camera, delta);
+            quadSize = originalScale * 2;
+            super.extract(submit, camera, delta);
             bloomPass = false;
-            scale = originalScale;
-            super.render(submit, camera, delta);
+            quadSize = originalScale;
+            super.extract(submit, camera, delta);
             alpha = originalAlpha;
         }
 
         @Override
-        protected RenderType getRenderType() {
+        protected Layer getLayer() {
             return bloomPass ? bloomType : coreType;
         }
 
         @Override
-        protected float getMinU() {
+        protected float getU0() {
             return bloomPass ? -.5f : 0;
         }
 
         @Override
-        protected float getMaxU() {
+        protected float getU1() {
             return bloomPass ? 1.5f : 1;
         }
 
         @Override
-        protected float getMinV() {
+        protected float getV0() {
             return bloomPass ? -.5f : 0;
         }
 
         @Override
-        protected float getMaxV() {
+        protected float getV1() {
             return bloomPass ? 1.5f : 1;
         }
 
         @Override
-        protected int getBrightness(float tickProgress) {
+        protected int getLightCoords(float tickProgress) {
             return 0xF000F0;
         }
     }

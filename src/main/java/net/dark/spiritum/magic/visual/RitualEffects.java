@@ -8,24 +8,37 @@ import net.dark.spiritum.magic.ritual.fixed.Warding;
 import net.dark.spiritum.magic.ritual.rites.Ritual;
 import net.dark.spiritum.registry.SpiritumEntities;
 import net.dark.spiritum.registry.SpiritumParticles;
-import net.minecraft.block.*;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.SpawnReason;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.entity.passive.AnimalEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.particle.ParticleTypes;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
-import net.minecraft.world.rule.GameRules;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderGetter;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.clock.ClockTimeMarkers;
+import net.minecraft.world.clock.WorldClock;
+import net.minecraft.world.clock.WorldClocks;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.CocoaBlock;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.NetherWartBlock;
+import net.minecraft.world.level.block.StemBlock;
+import net.minecraft.world.level.block.SweetBerryBushBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.timeline.Timeline;
 import org.apache.commons.lang3.tuple.Pair;
 import org.apache.logging.log4j.util.TriConsumer;
 
@@ -34,34 +47,34 @@ import java.util.*;
 @SuppressWarnings("DataFlowIssue")
 public final class RitualEffects {
     @SuppressWarnings("unused")
-    public static void trigger(ServerWorld world, BlockPos pos, Ritual rite) {
+    public static void trigger(ServerLevel world, BlockPos pos, Ritual rite) {
         trigger(world, pos, rite.id(), Set.of());
     }
 
-    public static Map<Identifier, TriConsumer<ServerWorld,BlockPos,Set<UUID>>> ID2EFFECT_MAP = new HashMap<>();
-    public static Map<Identifier, Pair<Integer,TriConsumer<ServerWorld,BlockPos,Set<UUID>>>> ID2SUSTAIN_MAP = new HashMap<>();
+    public static Map<Identifier, TriConsumer<ServerLevel,BlockPos,Set<UUID>>> ID2EFFECT_MAP = new HashMap<>();
+    public static Map<Identifier, Pair<Integer,TriConsumer<ServerLevel,BlockPos,Set<UUID>>>> ID2SUSTAIN_MAP = new HashMap<>();
 
     static {
         ID2EFFECT_MAP.put(Spiritum.id("rain"),(world, pos, players)->
-            world.getServer().getWorld(World.OVERWORLD).setWeather(0, 12000, true, false));
+            world.getServer().getLevel(Level.OVERWORLD).getServer().setWeatherParameters(0, 12000, true, false));
         ID2EFFECT_MAP.put(Spiritum.id("clear_skies"),(world,pos,players)->
-            world.getServer().getWorld(World.OVERWORLD).setWeather(12000, 0, false, false));
+            world.getServer().getLevel(Level.OVERWORLD).getServer().setWeatherParameters(12000, 0, false, false));
         ID2EFFECT_MAP.put(Spiritum.id("thunder"),(world,pos,players)->
-            world.getServer().getWorld(World.OVERWORLD).setWeather(0, 12000, true, true));
+            world.getServer().getLevel(Level.OVERWORLD).getServer().setWeatherParameters(0, 12000, true, true));
 
         ID2EFFECT_MAP.put(Spiritum.id("daytime"),(world,pos,players)->
-            setTimeWithinCurrentDay(world.getServer().getWorld(World.OVERWORLD), 6000));
+            setTimeWithinCurrentDay(world.getServer().getLevel(Level.OVERWORLD), true));
         ID2EFFECT_MAP.put(Spiritum.id("nighttime"),(world,pos,players)->
-            setTimeWithinCurrentDay(world.getServer().getWorld(World.OVERWORLD), 18000));
+            setTimeWithinCurrentDay(world.getServer().getLevel(Level.OVERWORLD), false));
 
         ID2EFFECT_MAP.put(Spiritum.id("zombie_summoning"),(world,pos,players)->
-            EntityType.ZOMBIE.spawn(world, pos.up(), SpawnReason.TRIGGERED));
+            EntityTypes.ZOMBIE.spawn(world, pos.above(), EntitySpawnReason.TRIGGERED));
 
         ID2EFFECT_MAP.put(Spiritum.id("skeleton_summoning"),(world,pos,players)->
-            EntityType.SKELETON.spawn(world, pos.up(), SpawnReason.TRIGGERED));
+            EntityTypes.SKELETON.spawn(world, pos.above(), EntitySpawnReason.TRIGGERED));
 
         ID2EFFECT_MAP.put(Spiritum.id("boat_summoning"),(world,pos,players)->
-            EntityType.OAK_BOAT.spawn(world, pos.up(), SpawnReason.TRIGGERED));
+            EntityTypes.OAK_BOAT.spawn(world, pos.above(), EntitySpawnReason.TRIGGERED));
 
         ID2EFFECT_MAP.put(Spiritum.id("leech_binding"),(world,pos,boundPlayers)->
             summon(world, pos, SpiritumEntities.LEECH, boundPlayers));
@@ -73,17 +86,17 @@ public final class RitualEffects {
             if (!boundPlayers.isEmpty()) {
                 var player =
                     world.getServer()
-                        .getPlayerManager()
+                        .getPlayerList()
                         .getPlayer(boundPlayers.iterator().next());
                 if (player != null) {
-                    player.teleport(
+                    player.teleportTo(
                         world,
-                        pos.toCenterPos().getX(),
+                        pos.above().getX(),
                         pos.getY() + 1.05,
-                        pos.toCenterPos().getZ(),
+                        pos.above().getZ(),
                         Set.of(),
-                        player.getYaw(),
-                        player.getPitch(),
+                        player.getYRot(),
+                        player.getXRot(),
                         true);
 
                 }
@@ -98,9 +111,9 @@ public final class RitualEffects {
     }
 
     public static void trigger(
-            ServerWorld world, BlockPos pos, Identifier id, Set<UUID> boundPlayers) {
+            ServerLevel world, BlockPos pos, Identifier id, Set<UUID> boundPlayers) {
         ID2EFFECT_MAP.getOrDefault(id,(a,b,c)->{}).accept(world,pos,boundPlayers);
-        world.spawnParticles(
+        world.sendParticles(
                 SpiritumParticles.BIG_HEXFLAME,
                 pos.getX() + .5,
                 pos.getY() + 1.5,
@@ -111,16 +124,16 @@ public final class RitualEffects {
                 .4,
                 .03);
         world.playSound(
-                null, pos, SoundEvents.BLOCK_ENCHANTMENT_TABLE_USE, SoundCategory.BLOCKS, 1, .75f);
+                null, pos, SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.BLOCKS, 1, .75f);
     }
 
     @SuppressWarnings("unused")
-    public static void sustain(ServerWorld world, BlockPos pos, Ritual rite, int elapsed) {
+    public static void sustain(ServerLevel world, BlockPos pos, Ritual rite, int elapsed) {
         sustain(world, pos, rite.id(), elapsed, Set.of());
     }
 
     public static void sustain(
-            ServerWorld world,
+            ServerLevel world,
             BlockPos pos,
             Identifier id,
             int elapsed,
@@ -131,69 +144,69 @@ public final class RitualEffects {
     }
 
     public static <T extends OwnedDemonEntity> void summon(
-            ServerWorld world, BlockPos pos, EntityType<T> type, Set<UUID> players) {
+            ServerLevel world, BlockPos pos, EntityType<T> type, Set<UUID> players) {
         if (players.size() != 1)
             throw new IllegalArgumentException("Demon binding needs exactly one summoner");
-        T demon = type.create(world, SpawnReason.TRIGGERED);
+        T demon = type.create(world, EntitySpawnReason.TRIGGERED);
         if (demon != null) {
             demon.setOwnerUuid(players.iterator().next());
-            demon.refreshPositionAndAngles(
+            demon.snapTo(
                     pos.getX() + .5, pos.getY() + 1.1, pos.getZ() + .5, 0, 0);
-            world.spawnEntity(demon);
+            world.addFreshEntity(demon);
         }
     }
 
-    public static void wither(ServerWorld world, BlockPos pos, Set<UUID> protectedPlayers) {
-        Vec3d center = Vec3d.ofCenter(pos);
+    public static void wither(ServerLevel world, BlockPos pos, Set<UUID> protectedPlayers) {
+        Vec3 center = Vec3.atCenterOf(pos);
         for (LivingEntity entity :
-                world.getEntitiesByClass(
+                world.getEntitiesOfClass(
                         LivingEntity.class,
-                        new Box(pos).expand(50),
-                        e -> e.isAlive() && e.squaredDistanceTo(center) <= 2500)) {
-            if (entity instanceof PlayerEntity && protectedPlayers.contains(entity.getUuid()))
+                        new AABB(pos).inflate(50),
+                        e -> e.isAlive() && e.distanceToSqr(center) <= 2500)) {
+            if (entity instanceof Player && protectedPlayers.contains(entity.getUUID()))
                 continue;
-            entity.addStatusEffect(new StatusEffectInstance(StatusEffects.WITHER, 60, 0));
+            entity.addEffect(new MobEffectInstance(MobEffects.WITHER, 60, 0));
         }
     }
 
-    public static void breed(ServerWorld world, BlockPos pos, Set<UUID> ignored) {
-        List<AnimalEntity> animals =
+    public static void breed(ServerLevel world, BlockPos pos, Set<UUID> ignored) {
+        List<Animal> animals =
                 new ArrayList<>(
-                        world.getEntitiesByClass(
-                                AnimalEntity.class,
-                                new Box(pos).expand(15),
+                        world.getEntitiesOfClass(
+                                Animal.class,
+                                new AABB(pos).inflate(15),
                                 a ->
                                         a.isAlive()
-                                                && a.getBreedingAge() == 0
-                                                && a.squaredDistanceTo(Vec3d.ofCenter(pos))
+                                                && a.getAge() == 0
+                                                && a.distanceToSqr(Vec3.atCenterOf(pos))
                                                         <= 225));
-        Collections.shuffle(animals, new Random(world.random.nextLong()));
+        Collections.shuffle(animals, new Random(world.getRandom().nextLong()));
         for (int i = 0; i < animals.size(); i++)
             for (int j = i + 1; j < animals.size(); j++) {
-                AnimalEntity first = animals.get(i), second = animals.get(j);
+                Animal first = animals.get(i), second = animals.get(j);
                 if (first.getType() != second.getType()) continue;
-                first.lovePlayer(null);
-                second.lovePlayer(null);
-                if (first.canBreedWith(second)) {
-                    first.breed(world, second);
+                first.setInLove(null);
+                second.setInLove(null);
+                if (first.canMate(second)) {
+                    first.spawnChildFromBreeding(world, second);
                     return;
                 }
-                first.resetLoveTicks();
-                second.resetLoveTicks();
+                first.resetLove();
+                second.resetLove();
             }
     }
 
-    public static void grow(ServerWorld world, BlockPos pos, Set<UUID> ignored) {
+    public static void grow(ServerLevel world, BlockPos pos, Set<UUID> ignored) {
         // Vanilla random ticks sample each block randomTickSpeed / 4096 times per tick.
         // Add two independent passes for exactly 3x expected crop ticks (respecting the gamerule).
-        int speed = world.getGameRules().getValue(GameRules.RANDOM_TICK_SPEED);
+        int speed = world.getGameRules().get(GameRules.RANDOM_TICK_SPEED);
         if (speed <= 0) return;
-        for (BlockPos cropPos : BlockPos.iterate(pos.add(-4, -4, -4), pos.add(4, 4, 4))) {
-            if (cropPos.getSquaredDistance(pos) > 16 || !world.isChunkLoaded(cropPos)) continue;
+        for (BlockPos cropPos : BlockPos.betweenClosed(pos.offset(-4, -4, -4), pos.offset(4, 4, 4))) {
+            if (cropPos.distSqr(pos) > 16 || !world.hasChunkAt(cropPos)) continue;
             for (int pass = 0; pass < 2; pass++) {
                 int ticks =
                         speed / 4096
-                                + (world.random.nextDouble() < (speed % 4096) / 4096.0 ? 1 : 0);
+                                + (world.getRandom().nextDouble() < (speed % 4096) / 4096.0 ? 1 : 0);
                 for (int tick = 0; tick < ticks; tick++) {
                     BlockState crop = world.getBlockState(cropPos);
                     if (crop.getBlock() instanceof CropBlock
@@ -201,19 +214,19 @@ public final class RitualEffects {
                             || crop.getBlock() instanceof CocoaBlock
                             || crop.getBlock() instanceof SweetBerryBushBlock
                             || crop.getBlock() instanceof NetherWartBlock)
-                        crop.randomTick(world, cropPos, world.random);
+                        crop.randomTick(world, cropPos, world.getRandom());
                 }
             }
         }
     }
 
-    public static void sigil(ServerWorld world, BlockPos pos, Identifier id, int elapsed) {
+    public static void sigil(ServerLevel world, BlockPos pos, Identifier id, int elapsed) {
         var type = SpiritumParticles.sigil(id.getPath());
         if (type != null)
-            world.spawnParticles(
+            world.sendParticles(
                     type, pos.getX() + .5, pos.getY() + 2.6, pos.getZ() + .5, 1, 0, 0, 0, 0);
         double angle = elapsed * .12;
-        world.spawnParticles(
+        world.sendParticles(
                 isHighRitual(id.getPath()) ? SpiritumParticles.BIG_HEXFLAME : SpiritumParticles.HEXFLAME,
                 pos.getX() + .5 + Math.cos(angle) * .7,
                 pos.getY() + 1.75,
@@ -223,15 +236,15 @@ public final class RitualEffects {
                 .025,
                 .025,
                 .01);
-        enchant(world,pos.up().toCenterPos());
+        enchant(world, Vec3.atLowerCornerOf(pos.above()));
     }
 
-    public static void enchant(ServerWorld world, Vec3d pos) {
-        world.spawnParticles(
+    public static void enchant(ServerLevel world, Vec3 pos) {
+        world.sendParticles(
                 ParticleTypes.ENCHANT,
-                pos.getX(),
-                pos.getY() + .75,
-                pos.getZ(),
+                pos.x(),
+                pos.y() + .75,
+                pos.z(),
                 4,
                 .35,
                 .25,
@@ -243,9 +256,16 @@ public final class RitualEffects {
         return id.endsWith("_binding") || id.equals("calling") || id.equals("withering") || id.equals("dominion") || id.equals("vigilance");
     }
 
-    public static void setTimeWithinCurrentDay(ServerWorld world, long time) {
-        long current = world.getTimeOfDay();
-        world.setTimeOfDay(current - Math.floorMod(current, 24000L) + time);
+    public static void setTimeWithinCurrentDay(ServerLevel world, boolean bl) {
+        Holder.Reference<WorldClock> overworldClock =  world.holderLookup(Registries.WORLD_CLOCK).getOrThrow(WorldClocks.OVERWORLD);
+
+        if (bl)
+            world.clockManager().moveToTimeMarker(overworldClock, ClockTimeMarkers.DAY);
+        else
+            world.clockManager().moveToTimeMarker(overworldClock, ClockTimeMarkers.NIGHT);
+
+//        long current = world.getTimeOfDay();
+//        world.setTimeOfDay(current - Math.floorMod(current, 24000L) + time);
     }
 
     private RitualEffects() {}

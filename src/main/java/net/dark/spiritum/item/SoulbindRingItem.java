@@ -1,14 +1,14 @@
 package net.dark.spiritum.item;
 
 import net.dark.spiritum.magic.ring.RingBearer;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.world.World;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 
 public class SoulbindRingItem extends GemSocketItem {
-    public SoulbindRingItem(Settings settings) {
+    public SoulbindRingItem(Properties settings) {
         super(settings);
     }
 
@@ -18,7 +18,7 @@ public class SoulbindRingItem extends GemSocketItem {
     }
 
     @Override
-    public ActionResult use(World world, PlayerEntity user, Hand hand) {
+    public InteractionResult use(Level world, Player user, InteractionHand hand) {
         /*ItemStack ring = user.getStackInHand(hand);
         ItemStack other =
                 user.getStackInHand(hand == Hand.MAIN_HAND ? Hand.OFF_HAND : Hand.MAIN_HAND);
@@ -27,9 +27,9 @@ public class SoulbindRingItem extends GemSocketItem {
                 && SpiritBinding.player(other).isEmpty()) {
             return ActionResult.FAIL;
         }*/
-        if (super.use(world, user, hand).isAccepted());
+        if (super.use(world, user, hand).consumesAction());
         else
-            user.setStackInHand(hand,((RingBearer) user).spiritum$swapRing(user.getStackInHand(hand)));
-        return ActionResult.SUCCESS;
+            user.setItemInHand(hand,((RingBearer) user).spiritum$swapRing(user.getItemInHand(hand)));
+        return InteractionResult.SUCCESS;
     }
 }

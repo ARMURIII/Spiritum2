@@ -2,16 +2,15 @@ package net.dark.spiritum.client.entity;
 
 import net.dark.spiritum.client.model.SentinelModel;
 import net.dark.spiritum.entity.SentinelEntity;
-import net.minecraft.client.render.entity.EntityRendererFactory;
-import net.minecraft.client.render.entity.MobEntityRenderer;
-import net.minecraft.client.render.entity.state.LivingEntityRenderState;
-import net.minecraft.util.Identifier;
-
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.MobRenderer;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.resources.Identifier;
 import java.util.Map;
 import java.util.WeakHashMap;
 
 public class SentinelRenderer
-        extends MobEntityRenderer<SentinelEntity, SentinelRenderer.State, SentinelModel> {
+        extends MobRenderer<SentinelEntity, SentinelRenderer.State, SentinelModel> {
     private final Map<SentinelEntity, Integer> awakenedAt = new WeakHashMap<>();
 
     public static class State extends LivingEntityRenderState {
@@ -21,7 +20,7 @@ public class SentinelRenderer
         public float awakeTime;
     }
 
-    public SentinelRenderer(EntityRendererFactory.Context context) {
+    public SentinelRenderer(EntityRendererProvider.Context context) {
         super(context, new SentinelModel(), .45f);
     }
 
@@ -31,18 +30,18 @@ public class SentinelRenderer
     }
 
     @Override
-    public Identifier getTexture(State state) {
-        return Identifier.of("spiritum", "textures/entity/sentinel.png");
+    public Identifier getTextureLocation(State state) {
+        return Identifier.fromNamespaceAndPath("spiritum", "textures/entity/sentinel.png");
     }
 
     @Override
-    public void updateRenderState(SentinelEntity entity, State state, float delta) {
-        super.updateRenderState(entity, state, delta);
+    public void extractRenderState(SentinelEntity entity, State state, float delta) {
+        super.extractRenderState(entity, state, delta);
         state.awake = entity.isAwake();
         state.attack = entity.attackPose();
         state.attackRemaining = Math.max(0, entity.attackRemaining()- delta);
         if (state.awake)
-            state.awakeTime = entity.age + delta - awakenedAt.computeIfAbsent(entity, e -> e.age);
+            state.awakeTime = entity.tickCount + delta - awakenedAt.computeIfAbsent(entity, e -> e.tickCount);
         else {
             awakenedAt.remove(entity);
             state.awakeTime = 0;

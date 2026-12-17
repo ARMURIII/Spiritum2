@@ -2,45 +2,44 @@ package net.dark.spiritum.entity;
 
 import net.dark.spiritum.magic.visual.InteractionEffects;
 import net.dark.spiritum.mixin.ItemPickupOwnerAccessor;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.data.DataTracker;
-import net.minecraft.entity.data.TrackedData;
-import net.minecraft.entity.data.TrackedDataHandlerRegistry;
-import net.minecraft.item.ItemStack;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.storage.ReadView;
-import net.minecraft.storage.WriteView;
-import net.minecraft.world.World;
-
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import java.util.Comparator;
 
 public class ImpDemonEntity extends OwnedDemonEntity {
-    private static final TrackedData<ItemStack> CARRIED =
-            DataTracker.registerData(ImpDemonEntity.class, TrackedDataHandlerRegistry.ITEM_STACK);
+    private static final EntityDataAccessor<ItemStack> CARRIED =
+            SynchedEntityData.defineId(ImpDemonEntity.class, EntityDataSerializers.ITEM_STACK);
     private int attackCooldown;
     private int deliveryCooldown;
 
-    public ImpDemonEntity(EntityType<? extends ImpDemonEntity> type, World world) {
+    public ImpDemonEntity(EntityType<? extends ImpDemonEntity> type, Level world) {
         super(type, world);
     }
 
     @Override
-    protected void initDataTracker(DataTracker.Builder builder) {
-        super.initDataTracker(builder);
-        builder.add(CARRIED, ItemStack.EMPTY);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(CARRIED, ItemStack.EMPTY);
     }
 
     public ItemStack getCarriedStack() {
-        return dataTracker.get(CARRIED);
+        return entityData.get(CARRIED);
     }
 
     @Override
     public void tick() {
         super.tick();
-        if (!(getEntityWorld() instanceof ServerWorld world) || !isAlive()) return;
+        if (!(level() instanceof ServerLevel world) || !isAlive()) return;
         if (attackCooldown > 0) attackCooldown--;
         if (deliveryCooldown > 0) deliveryCooldown--;
         var owner = getOwner();
@@ -50,28 +49,28 @@ public class ImpDemonEntity extends OwnedDemonEntity {
         }
         LivingEntity target = combatTarget(owner);
         if (target != null) {
-            approach(target.getEntityPos(), 1.4);
-            if (attackCooldown == 0 && squaredDistanceTo(target) < 2.25 && canSee(target)) {
-                target.damage(world, DemonDamage.source(world, DemonDamage.IMP, this), 4f);
+            approach(target.position(), 1.4);
+            if (attackCooldown == 0 && distanceToSqr(target) < 2.25 && hasLineOfSight(target)) {
+                target.hurtServer(world, DemonDamage.source(world, DemonDamage.IMP, this), 4f);
                 attackCooldown = 20;
             }
             return;
         }
         ItemStack carried = getCarriedStack();
         if (!carried.isEmpty()) {
-            approach(owner.getEntityPos(), 1.2);
-            if (squaredDistanceTo(owner) < 4) {
+            approach(owner.position(), 1.2);
+            if (distanceToSqr(owner) < 4) {
                 ItemStack delivery = carried.copy();
-                owner.getInventory().insertStack(delivery);
+                owner.getInventory().add(delivery);
                 InteractionEffects.atHand(owner, false);
-                dataTracker.set(CARRIED, ItemStack.EMPTY);
+                entityData.set(CARRIED, ItemStack.EMPTY);
                 if (!delivery.isEmpty()) {
                     ItemEntity dropped =
                             new ItemEntity(
                                     world, owner.getX(), owner.getY() + .4, owner.getZ(), delivery);
-                    dropped.setOwner(owner.getUuid());
-                    dropped.setPickupDelay(20);
-                    world.spawnEntity(dropped);
+                    dropped.setTarget(owner.getUUID());
+                    dropped.setPickUpDelay(20);
+                    world.addFreshEntity(dropped);
                 }
                 deliveryCooldown = 20;
             }
@@ -80,28 +79,28 @@ public class ImpDemonEntity extends OwnedDemonEntity {
         if (deliveryCooldown == 0) {
             ItemEntity item =
                     world
-                            .getEntitiesByClass(
+                            .getEntitiesOfClass(
                                     ItemEntity.class,
-                                    owner.getBoundingBox().expand(12),
+                                    owner.getBoundingBox().inflate(12),
                                     e -> {
                                         var pickupOwner =
                                                 ((ItemPickupOwnerAccessor) e)
                                                         .spiritum$getPickupOwner();
                                         return e.isAlive()
-                                                && !e.cannotPickup()
-                                                && !e.getStack().isEmpty()
+                                                && !e.hasPickUpDelay()
+                                                && !e.getItem().isEmpty()
                                                 && (pickupOwner == null
-                                                        || owner.getUuid().equals(pickupOwner));
+                                                        || owner.getUUID().equals(pickupOwner));
                                     })
                             .stream()
-                            .min(Comparator.comparingDouble(e -> e.squaredDistanceTo(this)))
+                            .min(Comparator.comparingDouble(e -> e.distanceToSqr(this)))
                             .orElse(null);
             if (item != null) {
-                approach(item.getEntityPos(), 1.25);
-                if (squaredDistanceTo(item) < 2 && canSee(item)) {
-                    dataTracker.set(CARRIED, item.getStack().copy());
+                approach(item.position(), 1.25);
+                if (distanceToSqr(item) < 2 && hasLineOfSight(item)) {
+                    entityData.set(CARRIED, item.getItem().copy());
                     item.discard();
-                    InteractionEffects.magic(world, getEntityPos().add(0, .3, 0), false);
+                    InteractionEffects.magic(world, position().add(0, .3, 0), false);
                 }
                 return;
             }
@@ -110,36 +109,36 @@ public class ImpDemonEntity extends OwnedDemonEntity {
     }
 
     @Override
-    public void onDeath(DamageSource source) {
-        if (!getEntityWorld().isClient() && !getCarriedStack().isEmpty()) {
-            getEntityWorld()
-                    .spawnEntity(
+    public void die(DamageSource source) {
+        if (!level().isClientSide() && !getCarriedStack().isEmpty()) {
+            level()
+                    .addFreshEntity(
                             new ItemEntity(
-                                    getEntityWorld(),
+                                    level(),
                                     getX(),
                                     getY(),
                                     getZ(),
                                     getCarriedStack().copy()));
-            dataTracker.set(CARRIED, ItemStack.EMPTY);
+            entityData.set(CARRIED, ItemStack.EMPTY);
         }
-        super.onDeath(source);
+        super.die(source);
     }
 
     @Override
-    protected void writeCustomData(WriteView view) {
-        super.writeCustomData(view);
-        view.put("CarriedItem", ItemStack.OPTIONAL_CODEC, getCarriedStack());
+    protected void addAdditionalSaveData(ValueOutput view) {
+        super.addAdditionalSaveData(view);
+        view.store("CarriedItem", ItemStack.OPTIONAL_CODEC, getCarriedStack());
         view.putInt("AttackCooldown", attackCooldown);
         view.putInt("DeliveryCooldown", deliveryCooldown);
     }
 
     @Override
-    protected void readCustomData(ReadView view) {
-        super.readCustomData(view);
-        dataTracker.set(
+    protected void readAdditionalSaveData(ValueInput view) {
+        super.readAdditionalSaveData(view);
+        entityData.set(
                 CARRIED,
                 view.read("CarriedItem", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY));
-        attackCooldown = view.getInt("AttackCooldown", 0);
-        deliveryCooldown = view.getInt("DeliveryCooldown", 0);
+        attackCooldown = view.getIntOr("AttackCooldown", 0);
+        deliveryCooldown = view.getIntOr("DeliveryCooldown", 0);
     }
 }

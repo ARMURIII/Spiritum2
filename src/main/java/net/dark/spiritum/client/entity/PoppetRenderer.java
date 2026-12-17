@@ -3,24 +3,29 @@ package net.dark.spiritum.client.entity;
 import net.dark.spiritum.entity.PoppetEntity;
 import net.dark.spiritum.entity.poppet.PoppetModelDefinition;
 import net.minecraft.client.model.*;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.RenderLayers;
-import net.minecraft.client.render.command.OrderedRenderCommandQueue;
-import net.minecraft.client.render.entity.EntityRenderer;
-import net.minecraft.client.render.entity.EntityRendererFactory;
-import net.minecraft.client.render.entity.state.EntityRenderState;
-import net.minecraft.client.render.state.CameraRenderState;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.CubeListBuilder;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.geom.builders.MeshDefinition;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.Identifier;
+import org.joml.Matrix4fc;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
-
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.Map;
 import java.util.WeakHashMap;
 
 public class PoppetRenderer extends EntityRenderer<PoppetEntity, PoppetRenderer.State> {
     private static final Identifier TEXTURE =
-            Identifier.of("spiritum", "textures/entity/voodoo_poppet.png");
+            Identifier.fromNamespaceAndPath("spiritum", "textures/entity/voodoo_poppet.png");
     private final ModelPart[] parts = new ModelPart[6];
     private final Map<PoppetEntity, Pose> poses = new WeakHashMap<>();
     private static final Quaternionf MODEL_AXES =
@@ -38,35 +43,35 @@ public class PoppetRenderer extends EntityRenderer<PoppetEntity, PoppetRenderer.
         }
     }
 
-    public PoppetRenderer(EntityRendererFactory.Context context) {
+    public PoppetRenderer(EntityRendererProvider.Context context) {
         super(context);
         shadowRadius = .25f;
         for (int i = 0; i < 6; i++) {
-            ModelData data = new ModelData();
+            MeshDefinition data = new MeshDefinition();
             var part = PoppetModelDefinition.PARTS.get(i);
             float width = (float) part.half().x * 32;
             float height = (float) part.half().z * 32;
             float depth = (float) part.half().y * 32;
             data.getRoot()
-                    .addChild(
+                    .addOrReplaceChild(
                             "piece",
-                            ModelPartBuilder.create()
-                                    .uv(part.u(), part.v())
-                                    .mirrored(part.mirrored())
-                                    .cuboid(
+                            CubeListBuilder.create()
+                                    .texOffs(part.u(), part.v())
+                                    .mirror(part.mirrored())
+                                    .addBox(
                                             -width / 2,
                                             -height / 2,
                                             -depth / 2,
                                             width,
                                             height,
                                             depth),
-                            ModelTransform.NONE);
+                            PartPose.ZERO);
             parts[i] =
-                    TexturedModelData.of(
+                    LayerDefinition.create(
                                     data,
                                     PoppetModelDefinition.TEXTURE_WIDTH,
                                     PoppetModelDefinition.TEXTURE_HEIGHT)
-                            .createModel()
+                            .bakeRoot()
                             .getChild("piece");
         }
     }
@@ -77,8 +82,8 @@ public class PoppetRenderer extends EntityRenderer<PoppetEntity, PoppetRenderer.
     }
 
     @Override
-    public void updateRenderState(PoppetEntity entity, State state, float delta) {
-        super.updateRenderState(entity, state, delta);
+    public void extractRenderState(PoppetEntity entity, State state, float delta) {
+        super.extractRenderState(entity, state, delta);
         Pose pose = poses.computeIfAbsent(entity, Pose::new);
         pose.capture(entity);
         for (int i = 0; i < 6; i++) {
@@ -93,27 +98,27 @@ public class PoppetRenderer extends EntityRenderer<PoppetEntity, PoppetRenderer.
     }
 
     @Override
-    public void render(
+    public void submit(
             State state,
-            MatrixStack matrices,
-            OrderedRenderCommandQueue queue,
+            PoseStack matrices,
+            SubmitNodeCollector queue,
             CameraRenderState camera) {
         for (int i = 0; i < 6; i++) {
-            matrices.push();
+            matrices.pushPose();
             Vector3f p = state.positions[i];
             matrices.translate(p.x, p.y, p.z);
-            matrices.multiply(state.rotations[i]);
-            matrices.multiply(MODEL_AXES);
+            matrices.mulPose((Matrix4fc) state.rotations[i]);
+            matrices.mulPose((Matrix4fc) MODEL_AXES);
             queue.submitModelPart(
                     parts[i],
                     matrices,
-                    RenderLayers.entityCutout(TEXTURE),
-                    state.light,
-                    OverlayTexture.DEFAULT_UV,
+                    RenderTypes.entityCutout(TEXTURE),
+                    state.lightCoords,
+                    OverlayTexture.NO_OVERLAY,
                     null);
-            matrices.pop();
+            matrices.popPose();
         }
-        super.render(state, matrices, queue, camera);
+        super.submit(state, matrices, queue, camera);
     }
 
     private static final class Pose {
@@ -134,8 +139,8 @@ public class PoppetRenderer extends EntityRenderer<PoppetEntity, PoppetRenderer.
         }
 
         void capture(PoppetEntity entity) {
-            if (tick == entity.age) return;
-            boolean reset = tick != entity.age - 1;
+            if (tick == entity.tickCount) return;
+            boolean reset = tick != entity.tickCount - 1;
             for (int i = 0; i < 6; i++) {
                 previousPositions[i].set(positions[i]);
                 previousRotations[i].set(rotations[i]);
@@ -150,7 +155,7 @@ public class PoppetRenderer extends EntityRenderer<PoppetEntity, PoppetRenderer.
                     previousRotations[i].set(rotations[i]);
                 }
             }
-            tick = entity.age;
+            tick = entity.tickCount;
         }
     }
 }

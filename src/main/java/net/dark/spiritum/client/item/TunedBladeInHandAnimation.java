@@ -1,14 +1,14 @@
 package net.dark.spiritum.client.item;
 
 import net.dark.spiritum.item.TunedBladeItem;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.item.ItemRenderState;
-import net.minecraft.client.render.model.ModelSettings;
-import net.minecraft.client.render.model.json.Transformation;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemDisplayContext;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.model.cuboid.ItemTransform;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.item.ModelRenderProperties;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemDisplayContext;
 import org.apache.commons.lang3.tuple.ImmutablePair;
 import org.apache.commons.lang3.tuple.Pair;
 import org.joml.Vector3f;
@@ -39,7 +39,7 @@ public class TunedBladeInHandAnimation {
                 new TunedBladeInHandAnimation(ItemDisplayContext.THIRD_PERSON_RIGHT_HAND)
             ));
 
-        if (mode.isLeftHand())
+        if (mode.leftHand())
             return e.get(id).getLeft();
         else
             return e.get(id).getRight();
@@ -51,46 +51,46 @@ public class TunedBladeInHandAnimation {
 
     public Vector3f pointingPos;
 
-    public void addSettings(ModelSettings settings, ItemRenderState.LayerRenderState state, LivingEntity living) {
-        state.setUseLight(settings.usesBlockLight());
-        state.setParticle(settings.particleIcon());
+    public void addSettings(ModelRenderProperties settings, ItemStackRenderState.LayerRenderState state, LivingEntity living) {
+        state.setUsesBlockLight(settings.usesBlockLight());
+        state.setParticleMaterial(settings.particleMaterial());
 
-        var pointing = living.isUsingItem() && living.getActiveItem().getItem() instanceof TunedBladeItem;
+        var pointing = living.isUsingItem() && living.getUseItem().getItem() instanceof TunedBladeItem;
 
-        var rotate = living instanceof PlayerEntity player && player.isMainPlayer() && TunedBladeGuidance.lastFrame - TunedBladeGuidance.receivedAt < 250_000_000L;
-        var pitch = pointing && rotate ? MathHelper.wrapDegrees(MinecraftClient.getInstance().player.getPitch()-TunedBladeGuidance.targetPitch) : 0;
-        var yaw = pointing && rotate ? MathHelper.wrapDegrees(MinecraftClient.getInstance().player.getYaw()-TunedBladeGuidance.targetYaw) : 0;
+        var rotate = living instanceof Player player && player.isLocalPlayer() && TunedBladeGuidance.lastFrame - TunedBladeGuidance.receivedAt < 250_000_000L;
+        var pitch = pointing && rotate ? Mth.wrapDegrees(Minecraft.getInstance().player.getXRot()-TunedBladeGuidance.targetPitch) : 0;
+        var yaw = pointing && rotate ? Mth.wrapDegrees(Minecraft.getInstance().player.getYRot()-TunedBladeGuidance.targetYaw) : 0;
 
         pointingRot = lerpRotation(pointingRot,
             new Vector3f(!pointing ?
                 handheld_rot:
-                pointing_rot).add(MathHelper.clamp(pitch,-30,30),0,MathHelper.clamp(-yaw,-45,45)),
+                pointing_rot).add(Mth.clampedLerp(pitch,-30,30),0,Mth.clampedLerp(-yaw,-45,45)),
             0.3f
         );
         pointingPos = lerpTranslation(pointingPos,
             new Vector3f(!pointing ?
                 handheld_pos :
                 pointing_pos).add(
-                (mode.isLeftHand()?1:-1)*MathHelper.sin(Math.toRadians(MathHelper.clamp(yaw,-45,45)))*16,
-                MathHelper.clamp(pitch,-30,30)/4,
-                (-MathHelper.cos(Math.toRadians(MathHelper.clamp(yaw,-45,45)))+1)*16
+                (mode.leftHand()?1:-1)*Mth.sin(Math.toRadians(Mth.clampedLerp(yaw,-45,45)))*16,
+                Mth.clampedLerp(pitch,-30,30)/4,
+                (-Mth.cos(Math.toRadians(Mth.clampedLerp(yaw,-45,45)))+1)*16
             ),
             0.3f
         );
 
-        state.setTransform(place(
-            settings.transforms().getTransformation(mode),
+        state.setItemTransform(place(
+            settings.transforms().getTransform(mode),
             new Vector3f(pointingRot).mul(modeFactor(mode)),
             new Vector3f(pointingPos).mul(0.0625F)
         ));
     }
 
     public static Vector3f modeFactor(ItemDisplayContext mode) {
-        return mode.isLeftHand() ? new Vector3f(1,1,1) : new Vector3f(1,-1,-1);
+        return mode.leftHand() ? new Vector3f(1,1,1) : new Vector3f(1,-1,-1);
     }
 
-    public static Transformation place(Transformation t, Vector3f rot, Vector3f tr) {
-        return new Transformation(rot, tr, t.scale());
+    public static ItemTransform place(ItemTransform t, Vector3f rot, Vector3f tr) {
+        return new ItemTransform(rot, tr, t.scale());
     }
 
     public static Vector3f lerpRotation(Vector3f v1, Vector3f v2, float delta) {
@@ -108,10 +108,10 @@ public class TunedBladeInHandAnimation {
         if (end - start < -180)
             b += 360;
 
-        return MathHelper.lerp(delta, start, b);
+        return Mth.lerp(delta, start, b);
     }
 
     public static Vector3f lerpTranslation(Vector3f v1, Vector3f v2, float delta) {
-        return new Vector3f(MathHelper.lerp(delta,v1.x,v2.x),MathHelper.lerp(delta,v1.y,v2.y),MathHelper.lerp(delta,v1.z,v2.z));
+        return new Vector3f(Mth.lerp(delta,v1.x,v2.x),Mth.lerp(delta,v1.y,v2.y),Mth.lerp(delta,v1.z,v2.z));
     }
 }

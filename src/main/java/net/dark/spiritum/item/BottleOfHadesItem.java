@@ -2,25 +2,26 @@ package net.dark.spiritum.item;
 
 import net.dark.spiritum.entity.OwnedDemonEntity;
 import net.dark.spiritum.magic.visual.InteractionEffects;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.NbtComponent;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.SpawnReason;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.ItemUsageContext;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.storage.NbtWriteView;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.ErrorReporter;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntitySpawnRequest;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.phys.Vec3;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
@@ -31,17 +32,17 @@ import java.util.UUID;
 public final class BottleOfHadesItem extends Item {
     public static final int CAPACITY = 10;
 
-    public BottleOfHadesItem(Settings settings) {
+    public BottleOfHadesItem(Properties settings) {
         super(settings);
     }
 
-    private static List<NbtCompound> stored(ItemStack stack) {
+    private static List<CompoundTag> stored(ItemStack stack) {
         var data =
-                stack.getOrDefault(DataComponentTypes.CUSTOM_DATA, NbtComponent.DEFAULT).copyNbt();
-        List<NbtCompound> result = new ArrayList<>();
-        if (data.get("SpiritumDemons") instanceof NbtList list)
+                stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        List<CompoundTag> result = new ArrayList<>();
+        if (data.get("SpiritumDemons") instanceof ListTag list)
             for (var entry : list)
-                if (entry instanceof NbtCompound demon && result.size() < CAPACITY)
+                if (entry instanceof CompoundTag demon && result.size() < CAPACITY)
                     result.add(demon.copy());
         return result;
     }
@@ -50,46 +51,46 @@ public final class BottleOfHadesItem extends Item {
         return stored(stack).size();
     }
 
-    private static void store(ItemStack stack, List<NbtCompound> demons) {
-        NbtComponent.set(
-                DataComponentTypes.CUSTOM_DATA,
+    private static void store(ItemStack stack, List<CompoundTag> demons) {
+        CustomData.update(
+                DataComponents.CUSTOM_DATA,
                 stack,
                 data -> {
                     if (demons.isEmpty()) data.remove("SpiritumDemons");
                     else {
-                        NbtList list = new NbtList();
+                        ListTag list = new ListTag();
                         demons.forEach(list::add);
                         data.put("SpiritumDemons", list);
                     }
                 });
-        stack.set(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, !demons.isEmpty());
+        stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, !demons.isEmpty());
     }
 
-    public static int capture(ServerWorld world, PlayerEntity player, ItemStack bottle) {
-        List<NbtCompound> contents = stored(bottle);
+    public static int capture(ServerLevel world, Player player, ItemStack bottle) {
+        List<CompoundTag> contents = stored(bottle);
         var demons =
-                world.getEntitiesByClass(
+                world.getEntitiesOfClass(
                         OwnedDemonEntity.class,
-                        player.getBoundingBox().expand(12),
+                        player.getBoundingBox().inflate(12),
                         demon ->
                                 demon.isAlive()
-                                        && player.getUuid().equals(demon.getOwnerUuid())
-                                        && demon.squaredDistanceTo(player) <= 144
-                                        && !demon.hasVehicle()
-                                        && !demon.hasPassengers());
-        demons.sort(Comparator.comparingDouble(demon -> demon.squaredDistanceTo(player)));
+                                        && player.getUUID().equals(demon.getOwnerUuid())
+                                        && demon.distanceToSqr(player) <= 144
+                                        && !demon.isPassenger()
+                                        && !demon.isVehicle());
+        demons.sort(Comparator.comparingDouble(demon -> demon.distanceToSqr(player)));
         int captured = 0;
         for (var demon : demons) {
             if (contents.size() == CAPACITY) break;
             try (var reporter =
-                    new ErrorReporter.Logging(
-                            demon.getErrorReporterContext(),
+                    new ProblemReporter.ScopedCollector(
+                            demon.problemPath(),
                             LoggerFactory.getLogger("SpiritumBottle"))) {
-                var view = NbtWriteView.create(reporter, world.getRegistryManager());
-                if (!demon.saveSelfData(view)) continue;
-                contents.add(view.getNbt().copy());
+                var view = TagValueOutput.createWithContext(reporter, world.registryAccess());
+                if (!demon.saveAsPassenger(view)) continue;
+                contents.add(view.buildResult().copy());
                 store(bottle, contents);
-                InteractionEffects.magic(world, demon.getEntityPos().add(0, .3, 0), true);
+                InteractionEffects.magic(world, demon.position().add(0, .3, 0), true);
                 demon.discard();
                 captured++;
             }
@@ -97,13 +98,13 @@ public final class BottleOfHadesItem extends Item {
         return captured;
     }
 
-    public static int release(ServerWorld world, BlockPos ground, ItemStack bottle) {
-        List<NbtCompound> remaining = new ArrayList<>();
+    public static int release(ServerLevel world, BlockPos ground, ItemStack bottle) {
+        List<CompoundTag> remaining = new ArrayList<>();
         int released = 0;
-        for (NbtCompound data : stored(bottle)) {
+        for (CompoundTag data : stored(bottle)) {
             var loaded =
-                    EntityType.loadEntityWithPassengers(
-                            data, world, SpawnReason.TRIGGERED, entity -> entity);
+                    EntityType.loadEntityRecursive(
+                            data, world, new EntitySpawnRequest(EntitySpawnReason.TRIGGERED, true), entity -> entity);
             if (!(loaded instanceof OwnedDemonEntity demon)) {
                 remaining.add(data);
                 continue;
@@ -112,21 +113,21 @@ public final class BottleOfHadesItem extends Item {
             for (int attempt = 0; attempt < 24; attempt++) {
                 double angle = 2 * Math.PI * (released + attempt) / 10;
                 double radius = .8 + (attempt / 8) * .8;
-                Vec3d destination =
-                        Vec3d.ofBottomCenter(ground)
+                Vec3 destination =
+                        Vec3.atBottomCenterOf(ground)
                                 .add(
                                         Math.cos(angle) * radius,
                                         attempt >= 16 ? 1 : 0,
                                         Math.sin(angle) * radius);
-                if (!world.isSpaceEmpty(
+                if (!world.noCollision(
                         demon,
-                        demon.getBoundingBox().offset(destination.subtract(demon.getEntityPos()))))
+                        demon.getBoundingBox().move(destination.subtract(demon.position()))))
                     continue;
                 // Releasing a copied creative bottle must still produce a unique entity identity.
-                demon.setUuid(UUID.randomUUID());
-                demon.refreshPositionAndAngles(destination.x, destination.y, destination.z, 0, 0);
-                demon.setVelocity(Vec3d.ZERO);
-                if (world.spawnEntity(demon)) {
+                demon.setUUID(UUID.randomUUID());
+                demon.snapTo(destination.x, destination.y, destination.z, 0, 0);
+                demon.setDeltaMovement(Vec3.ZERO);
+                if (world.addFreshEntity(demon)) {
                     InteractionEffects.magic(world, destination.add(0, .3, 0), true);
                     released++;
                     spawned = true;
@@ -140,29 +141,29 @@ public final class BottleOfHadesItem extends Item {
     }
 
     @Override
-    public ActionResult use(World world, PlayerEntity player, Hand hand) {
-        if (!player.isSneaking()) return ActionResult.PASS;
-        if (world instanceof ServerWorld server) {
-            ItemStack bottle = player.getStackInHand(hand);
+    public InteractionResult use(Level world, Player player, InteractionHand hand) {
+        if (!player.isShiftKeyDown()) return InteractionResult.PASS;
+        if (world instanceof ServerLevel server) {
+            ItemStack bottle = player.getItemInHand(hand);
             int captured = capture(server, player, bottle);
             if (captured > 0) InteractionEffects.atHand(player, true);
 
-            player.getItemCooldownManager().set(bottle, 20);
+            player.getCooldowns().addCooldown(bottle, 20);
         }
-        return ActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 
     @Override
-    public ActionResult useOnBlock(ItemUsageContext context) {
+    public InteractionResult useOn(UseOnContext context) {
         var player = context.getPlayer();
-        ItemStack bottle = context.getStack();
-        if (player == null || count(bottle) == 0) return ActionResult.PASS;
-        if (context.getSide() != Direction.UP) return ActionResult.PASS;
-        if (context.getWorld() instanceof ServerWorld server) {
-            int released = release(server, context.getBlockPos().up(), bottle);
+        ItemStack bottle = context.getItemInHand();
+        if (player == null || count(bottle) == 0) return InteractionResult.PASS;
+        if (context.getClickedFace() != Direction.UP) return InteractionResult.PASS;
+        if (context.getLevel() instanceof ServerLevel server) {
+            int released = release(server, context.getClickedPos().above(), bottle);
 
-            player.getItemCooldownManager().set(bottle, 20);
+            player.getCooldowns().addCooldown(bottle, 20);
         }
-        return ActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 }

@@ -4,77 +4,77 @@ import net.dark.spiritum.advancement.SpiritumCriteria;
 import net.dark.spiritum.magic.ring.RingMagic;
 import net.dark.spiritum.magic.visual.InteractionEffects;
 import net.dark.spiritum.registry.SpiritumContent;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.PotionContentsComponent;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.world.World;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.level.Level;
 
 public class ArgentNeedleItem extends Item {
-    public ArgentNeedleItem(Settings settings) {
+    public ArgentNeedleItem(Properties settings) {
         super(settings);
     }
 
     @Override
-    public ActionResult use(World world, PlayerEntity user, Hand hand) {
+    public InteractionResult use(Level world, Player user, InteractionHand hand) {
         ItemStack poppet =
-                user.getStackInHand(hand == Hand.MAIN_HAND ? Hand.OFF_HAND : Hand.MAIN_HAND);
-        if (!poppet.isOf(SpiritumContent.VOODOO_POPPET)) return ActionResult.PASS;
-        if (world.isClient()) return ActionResult.SUCCESS;
-        return stab((ServerWorld)world, user, hand, poppet);
+                user.getItemInHand(hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
+        if (!poppet.is(SpiritumContent.VOODOO_POPPET)) return InteractionResult.PASS;
+        if (world.isClientSide()) return InteractionResult.SUCCESS;
+        return stab((ServerLevel)world, user, hand, poppet);
     }
 
-    public ActionResult stab(ServerWorld world, PlayerEntity user, Hand hand, ItemStack poppet) {
-        ItemStack needle = user.getStackInHand(hand);
-        if (user.getItemCooldownManager().isCoolingDown(needle)) return ActionResult.FAIL;
+    public InteractionResult stab(ServerLevel world, Player user, InteractionHand hand, ItemStack poppet) {
+        ItemStack needle = user.getItemInHand(hand);
+        if (user.getCooldowns().isOnCooldown(needle)) return InteractionResult.FAIL;
         var bound = SpiritBinding.player(SpiritBinding.socket(poppet));
         var target =
-                bound.map(id -> world.getServer().getPlayerManager().getPlayer(id)).orElse(null);
+                bound.map(id -> world.getServer().getPlayerList().getPlayer(id)).orElse(null);
         if (target == null || !target.isAlive()) {
 
-            return ActionResult.FAIL;
+            return InteractionResult.FAIL;
         }
-        ServerWorld targetWorld = target.getEntityWorld();
+        ServerLevel targetWorld = target.level();
         if (RingMagic.warded(target)) {
 
-            return ActionResult.FAIL;
+            return InteractionResult.FAIL;
         }
-        target.damage(targetWorld, targetWorld.getDamageSources().indirectMagic(user, user), 1f);
-        PotionContentsComponent potion =
+        target.hurtServer(targetWorld, targetWorld.damageSources().indirectMagic(user, user), 1f);
+        PotionContents potion =
                 needle.getOrDefault(
-                        DataComponentTypes.POTION_CONTENTS, PotionContentsComponent.DEFAULT);
-        for (StatusEffectInstance effect : potion.getEffects()) {
-            if (effect.getEffectType().value().isInstant())
-                effect.getEffectType()
+                        DataComponents.POTION_CONTENTS, PotionContents.EMPTY);
+        for (MobEffectInstance effect : potion.getAllEffects()) {
+            if (effect.getEffect().value().isInstantaneous())
+                effect.getEffect()
                         .value()
-                        .applyInstantEffect(
+                        .applyInstantaneousEffect(
                                 targetWorld, user, user, target, effect.getAmplifier(), 1.0);
             else
-                target.addStatusEffect(
-                        new StatusEffectInstance(
-                                effect.getEffectType(),
-                                effect.isInfinite() ? -1 : Math.max(1, effect.getDuration() / 4),
+                target.addEffect(
+                        new MobEffectInstance(
+                                effect.getEffect(),
+                                effect.isInfiniteDuration() ? -1 : Math.max(1, effect.getDuration() / 4),
                                 effect.getAmplifier(),
                                 effect.isAmbient(),
-                                effect.shouldShowParticles(),
-                                effect.shouldShowIcon()),
+                                effect.isVisible(),
+                                effect.showIcon()),
                         user);
         }
         InteractionEffects.atHand(user, false);
         InteractionEffects.atHand(target, true);
-        poppet.damage(1, world, (ServerPlayerEntity)user, item -> {});
-        user.getItemCooldownManager().set(needle, 20);
-        needle.decrement(1);
+        poppet.hurtAndBreak(1, world, (ServerPlayer)user, item -> {});
+        user.getCooldowns().addCooldown(needle, 20);
+        needle.shrink(1);
 
-        if (user instanceof ServerPlayerEntity serverPlayer)
+        if (user instanceof ServerPlayer serverPlayer)
             SpiritumCriteria.POPPET.trigger(serverPlayer);
 
-        return ActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 }

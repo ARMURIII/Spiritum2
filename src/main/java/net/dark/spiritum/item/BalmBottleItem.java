@@ -1,29 +1,30 @@
 package net.dark.spiritum.item;
 
 import net.dark.spiritum.registry.SpiritumContent;
-import net.minecraft.component.type.ItemEnchantmentsComponent;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.ClickType;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Prediction;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ClickAction;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 public class BalmBottleItem extends Item {
-    public BalmBottleItem(Settings settings) {
+    public BalmBottleItem(Properties settings) {
         super(settings);
     }
 
     @Override
-    public boolean onStackClicked(ItemStack holder, Slot slot, ClickType click, PlayerEntity player) {
-        var clicked = slot.getStack();
-        if (click == ClickType.LEFT && !clicked.getOrDefault(SpiritumContent.HEXED_ENCHANTMENTS, ItemEnchantmentsComponent.DEFAULT).isEmpty()) {
-            player.playSound(SoundEvents.ITEM_BOTTLE_EMPTY, .8f, 2);
+    public boolean overrideStackedOnOther(ItemStack holder, Slot slot, ClickAction click, Player player) {
+        var clicked = slot.getItem();
+        if (click == ClickAction.PRIMARY && !clicked.getOrDefault(SpiritumContent.HEXED_ENCHANTMENTS, ItemEnchantments.EMPTY).isEmpty()) {
+            player.playSound(SoundEvents.BOTTLE_EMPTY, .8f, 2);
             clicked.remove(SpiritumContent.HEXED_ENCHANTMENTS);
-            holder.decrement(1);
-            player.getInventory().offerOrDrop(Items.GLASS_BOTTLE.getDefaultStack());
-            slot.markDirty();
+            holder.shrink(1);
+            player.getInventory().placeItemBackInInventory(Items.GLASS_BOTTLE.getDefaultInstance(), Prediction.PREDICTED);
+            slot.setChanged();
             return true;
         }
         return false;

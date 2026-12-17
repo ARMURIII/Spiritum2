@@ -4,8 +4,8 @@ import net.dark.spiritum.item.TunedBladeItem;
 import net.dark.spiritum.magic.resonance.Resonance;
 import net.dark.spiritum.network.TunedBladeTargetPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.Mth;
 
 public final class TunedBladeGuidance {
     public static float targetYaw, targetPitch;
@@ -21,7 +21,7 @@ public final class TunedBladeGuidance {
                 });
     }
 
-    public static void update(MinecraftClient client) {
+    public static void update(Minecraft client) {
         long now = System.nanoTime();
         float seconds = lastFrame == 0 ? 0 : Math.min(.05f, (now - lastFrame) / 1_000_000_000f);
         lastFrame = now;
@@ -29,18 +29,18 @@ public final class TunedBladeGuidance {
         if (client.isPaused()
                 || player == null
                 || !player.isUsingItem()
-                || !(player.getActiveItem().getItem()
+                || !(player.getUseItem().getItem()
                         instanceof TunedBladeItem)
-                || Resonance.enabled(player.getActiveItem())
+                || Resonance.enabled(player.getUseItem())
                 || now - receivedAt > 250_000_000L) return;
         // Rotate the local camera each frame; ordinary movement packets report the resulting look.
-        player.setYaw(MathHelper.stepUnwrappedAngleTowards(player.getYaw(), targetYaw,
-            seconds*MathHelper.sqrt(MathHelper.angleBetween(player.getYaw(), targetYaw)/75)*50
+        player.setYRot(Mth.approachDegrees(player.getYRot(), targetYaw,
+            seconds*Mth.sqrt(Mth.degreesDifferenceAbs(player.getYRot(), targetYaw)/75)*50
         ));
-        player.setPitch(MathHelper.stepTowards(player.getPitch(), targetPitch,
-            seconds*MathHelper.sqrt(MathHelper.angleBetween(player.getPitch(), targetPitch)/75)*50
+        player.setXRot(Mth.approach(player.getXRot(), targetPitch,
+            seconds*Mth.sqrt(Mth.degreesDifferenceAbs(player.getXRot(), targetPitch)/75)*50
         ));
-        player.setHeadYaw(player.getYaw());
+        player.setYHeadRot(player.getYRot());
     }
 
     private TunedBladeGuidance() {}

@@ -1,6 +1,6 @@
 package net.dark.spiritum.magic.ring;
 
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.item.ItemStack;
 
 public interface RingBearer {
     ItemStack spiritum$getRing();

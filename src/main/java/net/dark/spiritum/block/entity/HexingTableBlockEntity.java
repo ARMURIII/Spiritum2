@@ -3,22 +3,23 @@ package net.dark.spiritum.block.entity;
 import net.dark.spiritum.item.SpiritBinding;
 import net.dark.spiritum.magic.visual.InteractionEffects;
 import net.dark.spiritum.registry.SpiritumContent;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.ItemEnchantmentsComponent;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.registry.tag.EnchantmentTags;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.storage.ReadView;
-import net.minecraft.storage.WriteView;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.EnchantmentTags;
+import net.minecraft.util.Prediction;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 public class HexingTableBlockEntity extends OfferingBlockEntity {
     public HexingTableBlockEntity(BlockPos pos, BlockState state) {
@@ -27,46 +28,46 @@ public class HexingTableBlockEntity extends OfferingBlockEntity {
 
     protected int selectedSlot = 0;
 
-    public void insert(ItemStack stack, PlayerEntity player) {
-        if (stack.isOf(SpiritumContent.LIVING_FLESH)) {
+    public void insert(ItemStack stack, Player player) {
+        if (stack.is(SpiritumContent.LIVING_FLESH)) {
             hex(stack, player);
             return;
         }
-        if (!canInsert(stack).isAccepted()) return;
-        if (world == null) return;
+        if (!canInsert(stack).consumesAction()) return;
+        if (level == null) return;
         add(stack.copyWithCount(1));
-        if (player != null && !player.isCreative()) stack.decrement(1);
+        if (player != null && !player.isCreative()) stack.shrink(1);
         changed();
-        InteractionEffects.offering(world, pos);
+        InteractionEffects.offering(level, worldPosition);
     }
 
-    public void hex(ItemStack stack, PlayerEntity player) {
-        if (player != null && !player.isCreative()) stack.decrement(1);
+    public void hex(ItemStack stack, Player player) {
+        if (player != null && !player.isCreative()) stack.shrink(1);
 
-        for (ItemStack poppet : offerings.stream().filter(s -> s.isOf(SpiritumContent.VOODOO_POPPET)).toList()) {
-            if (getWorld() instanceof ServerWorld) {
+        for (ItemStack poppet : offerings.stream().filter(s -> s.is(SpiritumContent.VOODOO_POPPET)).toList()) {
+            if (getLevel() instanceof ServerLevel) {
                 var target =
                     SpiritBinding.player(SpiritBinding.socket(poppet))
-                        .map(id -> world.getServer().getPlayerManager().getPlayer(id))
+                        .map(id -> level.getServer().getPlayerList().getPlayer(id))
                         .orElse(null);
                 if (target != null && target.isAlive()) {
-                    var equip = target.getEquippedStack(slot(getSelectedSlot()));
+                    var equip = target.getItemBySlot(slot(getSelectedSlot()));
                     if (equip.isEmpty()) break;
-                    var book = offerings.stream().filter(s -> s.isOf(Items.ENCHANTED_BOOK)).findFirst().orElse(ItemStack.EMPTY);
-                    var builder = new ItemEnchantmentsComponent.Builder(equip.getOrDefault(SpiritumContent.HEXED_ENCHANTMENTS,ItemEnchantmentsComponent.DEFAULT));
-                    for (RegistryEntry<Enchantment> enchantment : book.getOrDefault(DataComponentTypes.STORED_ENCHANTMENTS,ItemEnchantmentsComponent.DEFAULT).getEnchantments())
-                        builder.add(enchantment,book.getOrDefault(DataComponentTypes.STORED_ENCHANTMENTS,ItemEnchantmentsComponent.DEFAULT).getLevel(enchantment));
-                    equip.set(SpiritumContent.HEXED_ENCHANTMENTS, builder.build());
+                    var book = offerings.stream().filter(s -> s.is(Items.ENCHANTED_BOOK)).findFirst().orElse(ItemStack.EMPTY);
+                    var builder = new ItemEnchantments.Mutable(equip.getOrDefault(SpiritumContent.HEXED_ENCHANTMENTS,ItemEnchantments.EMPTY));
+                    for (Holder<Enchantment> enchantment : book.getOrDefault(DataComponents.STORED_ENCHANTMENTS,ItemEnchantments.EMPTY).keySet())
+                        builder.upgrade(enchantment,book.getOrDefault(DataComponents.STORED_ENCHANTMENTS,ItemEnchantments.EMPTY).getLevel(enchantment));
+                    equip.set(SpiritumContent.HEXED_ENCHANTMENTS, builder.toImmutable());
                 } else break;
             }
 
-            poppet.damage(1,player);
+            poppet.hurtWithoutBreaking(1,player);
             offerings.set(offerings.indexOf(poppet), poppet);
-            offerings.removeIf(s -> s.isOf(Items.ENCHANTED_BOOK));
+            offerings.removeIf(s -> s.is(Items.ENCHANTED_BOOK));
             break;
         }
         changed();
-        InteractionEffects.offering(world, pos);
+        InteractionEffects.offering(level, worldPosition);
     }
 
     private static EquipmentSlot slot(int i) {
@@ -80,40 +81,40 @@ public class HexingTableBlockEntity extends OfferingBlockEntity {
     }
 
     @SuppressWarnings("BooleanMethodIsAlwaysInverted")
-    public ActionResult canInsert(ItemStack stack) {
-        if (stack.isOf(SpiritumContent.VOODOO_POPPET))
-            return offerings.stream().noneMatch(s -> s.isOf(SpiritumContent.VOODOO_POPPET))?
-                ActionResult.SUCCESS:
-                ActionResult.PASS;
+    public InteractionResult canInsert(ItemStack stack) {
+        if (stack.is(SpiritumContent.VOODOO_POPPET))
+            return offerings.stream().noneMatch(s -> s.is(SpiritumContent.VOODOO_POPPET))?
+                InteractionResult.SUCCESS:
+                InteractionResult.PASS;
 
-        if (stack.isOf(Items.ENCHANTED_BOOK))
-            return offerings.stream().noneMatch(s -> s.isOf(Items.ENCHANTED_BOOK)) &&
-                stack.get(DataComponentTypes.STORED_ENCHANTMENTS).getEnchantments().stream().allMatch(e->e.isIn(EnchantmentTags.CURSE))?
-                ActionResult.SUCCESS:
-                ActionResult.PASS;
+        if (stack.is(Items.ENCHANTED_BOOK))
+            return offerings.stream().noneMatch(s -> s.is(Items.ENCHANTED_BOOK)) &&
+                stack.get(DataComponents.STORED_ENCHANTMENTS).keySet().stream().allMatch(e->e.is(EnchantmentTags.CURSE))?
+                InteractionResult.SUCCESS:
+                InteractionResult.PASS;
 
-        if (stack.isOf(SpiritumContent.LIVING_FLESH))
-            return offerings.stream().anyMatch(s -> s.isOf(SpiritumContent.VOODOO_POPPET)) &&
-                offerings.stream().anyMatch(s -> s.isOf(Items.ENCHANTED_BOOK))?
-                ActionResult.SUCCESS:
-                ActionResult.PASS;
+        if (stack.is(SpiritumContent.LIVING_FLESH))
+            return offerings.stream().anyMatch(s -> s.is(SpiritumContent.VOODOO_POPPET)) &&
+                offerings.stream().anyMatch(s -> s.is(Items.ENCHANTED_BOOK))?
+                InteractionResult.SUCCESS:
+                InteractionResult.PASS;
 
-        return ActionResult.PASS_TO_DEFAULT_BLOCK_ACTION;
+        return InteractionResult.TRY_WITH_EMPTY_HAND;
     }
 
-    public void extract(PlayerEntity player) {
+    public void extract(Player player) {
         if (offerings.isEmpty()) return;
-        if (player.isSneaking()) {
-            for (ItemStack stack : offerings.stream().filter(s -> s.isOf(SpiritumContent.VOODOO_POPPET)).toList())
-                player.getInventory().offerOrDrop(stack);
-            offerings.removeIf(s -> s.isOf(SpiritumContent.VOODOO_POPPET));
+        if (player.isShiftKeyDown()) {
+            for (ItemStack stack : offerings.stream().filter(s -> s.is(SpiritumContent.VOODOO_POPPET)).toList())
+                player.getInventory().placeItemBackInInventory(stack, Prediction.PREDICTED);
+            offerings.removeIf(s -> s.is(SpiritumContent.VOODOO_POPPET));
         } else
-            for (ItemStack stack : offerings.stream().filter(s -> s.isOf(Items.ENCHANTED_BOOK)).toList()) {
-                player.getInventory().offerOrDrop(stack);
+            for (ItemStack stack : offerings.stream().filter(s -> s.is(Items.ENCHANTED_BOOK)).toList()) {
+                player.getInventory().placeItemBackInInventory(stack, Prediction.PREDICTED);
                 offerings.remove(stack);
                 break;
             }
-        InteractionEffects.offering(world, pos);
+        InteractionEffects.offering(level, worldPosition);
         changed();
     }
 
@@ -127,15 +128,15 @@ public class HexingTableBlockEntity extends OfferingBlockEntity {
     }
 
     @Override
-    protected void readData(ReadView view) {
-        super.readData(view);
-        selectedSlot = view.getInt("SelectedSlot", 0);
-        if (world != null && world.isClient()) world.updateListeners(pos, getCachedState(), getCachedState(), Block.NOTIFY_LISTENERS);
+    protected void loadAdditional(ValueInput view) {
+        super.loadAdditional(view);
+        selectedSlot = view.getIntOr("SelectedSlot", 0);
+        if (level != null && level.isClientSide()) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
     }
 
     @Override
-    protected void writeData(WriteView view) {
-        super.writeData(view);
+    protected void saveAdditional(ValueOutput view) {
+        super.saveAdditional(view);
         view.putInt("SelectedSlot", selectedSlot);
     }
 }

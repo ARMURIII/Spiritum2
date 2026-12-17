@@ -4,122 +4,116 @@ import com.mojang.serialization.MapCodec;
 import net.dark.spiritum.block.entity.CandleBlockEntity;
 import net.dark.spiritum.item.SpiritBinding;
 import net.dark.spiritum.registry.SpiritumContent;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.BlockWithEntity;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.BlockEntityTicker;
-import net.minecraft.block.entity.BlockEntityType;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.state.StateManager;
-import net.minecraft.state.property.IntProperty;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.world.BlockView;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
-public class HexedCandleBlock extends BlockWithEntity {
-    public static final MapCodec<HexedCandleBlock> CODEC = createCodec(HexedCandleBlock::new);
+public class HexedCandleBlock extends BaseEntityBlock {
     // 0: unlit, 1: blaze, 2: soul, 3: harvest, 4: ritual, 5: gem.
-    public static final IntProperty FLAME = IntProperty.of("flame", 0, 5);
+    public static final IntegerProperty FLAME = IntegerProperty.create("flame", 0, 5);
 
-    public HexedCandleBlock(Settings settings) {
+    public HexedCandleBlock(Properties settings) {
         super(settings);
-        setDefaultState(getDefaultState().with(FLAME, 0));
+        registerDefaultState(defaultBlockState().setValue(FLAME, 0));
     }
 
     @Override
-    protected MapCodec<? extends BlockWithEntity> getCodec() {
-        return CODEC;
-    }
-
-    @Override
-    protected boolean hasComparatorOutput(BlockState state) {
+    protected boolean hasAnalogOutputSignal(BlockState state) {
         return true;
     }
 
     @Override
-    protected int getComparatorOutput(BlockState state, World world, BlockPos pos, Direction direction) {
-        return state.get(FLAME);
+    protected int getAnalogOutputSignal(BlockState state, Level world, BlockPos pos, Direction direction) {
+        return state.getValue(FLAME);
     }
 
-    public static int getFlame(World world, BlockPos pos) {
-        var i = world.getBlockState(pos).get(HexedCandleBlock.FLAME,0);
+    public static int getFlame(Level world, BlockPos pos) {
+        var i = world.getBlockState(pos).getValueOrElse(HexedCandleBlock.FLAME,0);
         if (i == 5)
             return world.getBlockEntity(pos) instanceof CandleBlockEntity candle && candle.getBoundPlayer() == null ? 4 : 5;
         return i;
     }
 
     @Override
-    protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(FLAME);
     }
 
     @Override
-    public BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new CandleBlockEntity(pos, state);
     }
 
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(
-            World world, BlockState state, BlockEntityType<T> type) {
-        return world.isClient()
-                ? validateTicker(type, SpiritumContent.CANDLE_ENTITY, CandleBlockEntity::tickClient)
-                : validateTicker(type, SpiritumContent.CANDLE_ENTITY, CandleBlockEntity::tickServer);
+            Level world, BlockState state, BlockEntityType<T> type) {
+        return world.isClientSide()
+                ? createTickerHelper(type, SpiritumContent.CANDLE_ENTITY, CandleBlockEntity::tickClient)
+                : createTickerHelper(type, SpiritumContent.CANDLE_ENTITY, CandleBlockEntity::tickServer);
     }
 
     @Override
-    protected VoxelShape getOutlineShape(
-            BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return Block.createCuboidShape(6, 0, 6, 10, 14, 10);
+    protected VoxelShape getShape(
+            BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
+        return Block.box(6, 0, 6, 10, 14, 10);
     }
 
     @Override
-    protected ActionResult onUseWithItem(
+    protected InteractionResult useItemOn(
             ItemStack stack,
             BlockState state,
-            World world,
+            Level world,
             BlockPos pos,
-            PlayerEntity player,
-            Hand hand,
+            Player player,
+            InteractionHand hand,
             BlockHitResult hit) {
-        if (stack.isEmpty()) return ActionResult.PASS_TO_DEFAULT_BLOCK_ACTION;
-        if (state.get(FLAME) != 0) return ActionResult.PASS;
+        if (stack.isEmpty()) return InteractionResult.TRY_WITH_EMPTY_HAND;
+        if (state.getValue(FLAME) != 0) return InteractionResult.PASS;
         int flame = CandleBlockEntity.getFlameIndex(stack);
-        if (flame == 0) return ActionResult.PASS;
-        if (!world.isClient() && world.getBlockEntity(pos) instanceof CandleBlockEntity candle) {
+        if (flame == 0) return InteractionResult.PASS;
+        if (!world.isClientSide() && world.getBlockEntity(pos) instanceof CandleBlockEntity candle) {
             candle.light(flame);
             if (flame == 5) {
                 candle.bind(SpiritBinding.player(stack).orElse(null));
                 candle.setFuelGem(stack);
             }
             if (flame == 3)
-                stack.damage(
+                stack.hurtAndBreak(
                         1,
                         player,
-                        hand == Hand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
-            else if (!player.isCreative()) stack.decrement(1);
+                        hand == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
+            else if (!player.isCreative()) stack.shrink(1);
             world.playSound(
-                    null, pos, SoundEvents.ITEM_FLINTANDSTEEL_USE, SoundCategory.BLOCKS, 1, 1);
+                    null, pos, SoundEvents.FLINTANDSTEEL_USE, SoundSource.BLOCKS, 1, 1);
         }
-        return ActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 
     @Override
-    protected ActionResult onUse(
-            BlockState state, World world, BlockPos pos, PlayerEntity player, BlockHitResult hit) {
-        if (state.get(FLAME) == 0) return ActionResult.PASS;
-        if (!world.isClient() && world.getBlockEntity(pos) instanceof CandleBlockEntity candle)
+    protected InteractionResult useWithoutItem(
+            BlockState state, Level world, BlockPos pos, Player player, BlockHitResult hit) {
+        if (state.getValue(FLAME) == 0) return InteractionResult.PASS;
+        if (!world.isClientSide() && world.getBlockEntity(pos) instanceof CandleBlockEntity candle)
             candle.snuff();
-        return ActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 }

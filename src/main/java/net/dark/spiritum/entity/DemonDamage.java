@@ -1,20 +1,22 @@
 package net.dark.spiritum.entity;
 
 import net.dark.spiritum.registry.SpiritumContent;
-import net.minecraft.entity.damage.*;
-import net.minecraft.registry.*;
-import net.minecraft.server.world.ServerWorld;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
 
 public final class DemonDamage {
-    public static final RegistryKey<DamageType> LEECH =
-            RegistryKey.of(RegistryKeys.DAMAGE_TYPE, SpiritumContent.id("leech"));
-    public static final RegistryKey<DamageType> IMP =
-            RegistryKey.of(RegistryKeys.DAMAGE_TYPE, SpiritumContent.id("imp"));
+    public static final ResourceKey<DamageType> LEECH =
+            ResourceKey.create(Registries.DAMAGE_TYPE, SpiritumContent.id("leech"));
+    public static final ResourceKey<DamageType> IMP =
+            ResourceKey.create(Registries.DAMAGE_TYPE, SpiritumContent.id("imp"));
 
     public static DamageSource source(
-            ServerWorld world, RegistryKey<DamageType> type, OwnedDemonEntity demon) {
+            ServerLevel world, ResourceKey<DamageType> type, OwnedDemonEntity demon) {
         return new DamageSource(
-                world.getRegistryManager().getOrThrow(RegistryKeys.DAMAGE_TYPE).getOrThrow(type),
+                world.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(type),
                 demon,
                 demon.getOwner() == null ? demon : demon.getOwner());
     }

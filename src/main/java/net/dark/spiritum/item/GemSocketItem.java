@@ -2,79 +2,79 @@ package net.dark.spiritum.item;
 
 import net.dark.spiritum.magic.visual.InteractionEffects;
 import net.dark.spiritum.registry.SpiritumContent;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.inventory.StackReference;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.tooltip.TooltipData;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.ClickType;
-import net.minecraft.util.Hand;
-import net.minecraft.world.World;
-
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Prediction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.SlotAccess;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ClickAction;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.inventory.tooltip.TooltipComponent;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import java.util.Optional;
 
 public class GemSocketItem extends Item {
-    public GemSocketItem(Settings settings) {
+    public GemSocketItem(Properties settings) {
         super(settings);
     }
 
-    protected boolean acceptsGem(ItemStack stack) { return stack.isOf(SpiritumContent.SPIRIT_GEM); }
+    protected boolean acceptsGem(ItemStack stack) { return stack.is(SpiritumContent.SPIRIT_GEM); }
 
     protected boolean canRemoveGem() { return true; }
 
     protected SoundEvent placeSound() {
-        return SoundEvents.BLOCK_STONE_PLACE;
+        return SoundEvents.STONE.placeSound().get().value();
     }
 
     protected SoundEvent removeSound() {
-        return SoundEvents.BLOCK_STONE_BREAK;
+        return SoundEvents.STONE.breakSound().get().value();
     }
 
     @Override
-    public Optional<TooltipData> getTooltipData(ItemStack stack) {
+    public Optional<TooltipComponent> getTooltipImage(ItemStack stack) {
         return Optional.of(new GemSocketTooltipData(stack,SpiritBinding.socket(stack)));
     }
 
     @Override
-    public boolean onClicked(ItemStack holder, ItemStack cursor, Slot slot, ClickType click, PlayerEntity player, StackReference cursorReference) {
-        if (!slot.canTakePartial(player)) return false;
+    public boolean overrideOtherStackedOnMe(ItemStack holder, ItemStack cursor, Slot slot, ClickAction click, Player player, SlotAccess cursorReference) {
+        if (!slot.allowModification(player)) return false;
         ItemStack gem = SpiritBinding.socket(holder);
-        if (click == ClickType.LEFT && gem.isEmpty() && acceptsGem(cursor)) {
+        if (click == ClickAction.PRIMARY && gem.isEmpty() && acceptsGem(cursor)) {
             SpiritBinding.socket(holder, cursor);
-            cursor.decrement(1);
+            cursor.shrink(1);
             player.playSound(placeSound(), .8f, 2);
-            slot.markDirty();
+            slot.setChanged();
             return true;
         }
-        if (canRemoveGem() && click == ClickType.RIGHT && cursor.isEmpty() && !gem.isEmpty()) {
+        if (canRemoveGem() && click == ClickAction.SECONDARY && cursor.isEmpty() && !gem.isEmpty()) {
             cursorReference.set(gem);
             SpiritBinding.socket(holder, ItemStack.EMPTY);
             player.playSound(removeSound(), .8f, 2);
-            slot.markDirty();
+            slot.setChanged();
             return true;
         }
         return false;
     }
 
     @Override
-    public boolean onStackClicked(ItemStack holder, Slot slot, ClickType click, PlayerEntity player) {
+    public boolean overrideStackedOnOther(ItemStack holder, Slot slot, ClickAction click, Player player) {
         ItemStack gem = SpiritBinding.socket(holder);
-        if (click == ClickType.LEFT && gem.isEmpty() && acceptsGem(slot.getStack())) {
-            ItemStack taken = slot.takeStackRange(1, 1, player);
+        if (click == ClickAction.PRIMARY && gem.isEmpty() && acceptsGem(slot.getItem())) {
+            ItemStack taken = slot.safeTake(1, 1, player);
             if (taken.isEmpty()) return false;
             SpiritBinding.socket(holder, taken);
             player.playSound(placeSound(), .8f, 2);
             return true;
         }
-        if (canRemoveGem() && click == ClickType.RIGHT && !gem.isEmpty() && slot.getStack().isEmpty() && slot.canInsert(gem)) {
-            if (!slot.insertStack(gem.copy()).isEmpty()) return false;
+        if (canRemoveGem() && click == ClickAction.SECONDARY && !gem.isEmpty() && slot.getItem().isEmpty() && slot.mayPlace(gem)) {
+            if (!slot.safeInsert(gem.copy()).isEmpty()) return false;
             SpiritBinding.socket(holder, ItemStack.EMPTY);
             player.playSound(removeSound(), .8f, 2);
             return true;
@@ -83,21 +83,21 @@ public class GemSocketItem extends Item {
     }
 
     @Override
-    public void postDamageEntity(ItemStack stack, LivingEntity target, LivingEntity attacker) {
-        super.postDamageEntity(stack, target, attacker);
-        var weapon = stack.get(DataComponentTypes.WEAPON);
+    public void postHurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
+        super.postHurtEnemy(stack, target, attacker);
+        var weapon = stack.get(DataComponents.WEAPON);
         if (weapon != null
-                && stack.getDamage() + weapon.itemDamagePerAttack() >= stack.getMaxDamage()
-                && !attacker.getEntityWorld().isClient()) {
+                && stack.getDamageValue() + weapon.itemDamagePerAttack() >= stack.getMaxDamage()
+                && !attacker.level().isClientSide()) {
             ItemStack gem = SpiritBinding.socket(stack);
             if (!gem.isEmpty()) {
                 SpiritBinding.socket(stack, ItemStack.EMPTY);
-                if (attacker instanceof PlayerEntity player) player.getInventory().offerOrDrop(gem);
+                if (attacker instanceof Player player) player.getInventory().placeItemBackInInventory(gem, Prediction.PREDICTED);
                 else
-                    attacker.getEntityWorld()
-                            .spawnEntity(
+                    attacker.level()
+                            .addFreshEntity(
                                     new ItemEntity(
-                                            attacker.getEntityWorld(),
+                                            attacker.level(),
                                             attacker.getX(),
                                             attacker.getY(),
                                             attacker.getZ(),
@@ -107,26 +107,26 @@ public class GemSocketItem extends Item {
     }
 
     @Override
-    public ActionResult use(World world, PlayerEntity user, Hand hand) {
-        ItemStack holder = user.getStackInHand(hand);
+    public InteractionResult use(Level world, Player user, InteractionHand hand) {
+        ItemStack holder = user.getItemInHand(hand);
         ItemStack gem = SpiritBinding.socket(holder);
-        if (canRemoveGem() && user.isSneaking() && !gem.isEmpty()) {
-            if (!world.isClient()) {
+        if (canRemoveGem() && user.isShiftKeyDown() && !gem.isEmpty()) {
+            if (!world.isClientSide()) {
                 SpiritBinding.socket(holder, ItemStack.EMPTY);
                 InteractionEffects.atHand(user, false);
-                user.getInventory().offerOrDrop(gem);
+                user.getInventory().placeItemBackInInventory(gem, Prediction.PREDICTED);
 
             }
-            return ActionResult.SUCCESS;
+            return InteractionResult.SUCCESS;
         }
         ItemStack other =
-                user.getStackInHand(hand == Hand.MAIN_HAND ? Hand.OFF_HAND : Hand.MAIN_HAND);
-        if (!gem.isEmpty() || !acceptsGem(other)) return ActionResult.PASS;
-        if (!world.isClient()) {
+                user.getItemInHand(hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
+        if (!gem.isEmpty() || !acceptsGem(other)) return InteractionResult.PASS;
+        if (!world.isClientSide()) {
             SpiritBinding.socket(holder, other);
             InteractionEffects.atHand(user, true);
-            if (!user.isCreative()) other.decrement(1);
+            if (!user.isCreative()) other.shrink(1);
         }
-        return ActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 }

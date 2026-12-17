@@ -1,26 +1,25 @@
 package net.dark.spiritum.magic.ritual.rites;
 
-import net.minecraft.item.ItemStack;
-import net.minecraft.recipe.Ingredient;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.dynamic.Range;
-import net.minecraft.util.math.BlockPos;
-
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.InclusiveRange;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Ingredient;
 
 public class SustainRitual extends Ritual {
     protected final Map<Ingredient, Integer> offerings;
-    protected final Map<Integer, Range<Integer>> candles;
+    protected final Map<Integer, InclusiveRange<Integer>> candles;
     protected final int delay;
 
-    public SustainRitual(Map<Ingredient, Integer> offerings, Map<Integer, Range<Integer>> candles, int delay) {
+    public SustainRitual(Map<Ingredient, Integer> offerings, Map<Integer, InclusiveRange<Integer>> candles, int delay) {
         this.offerings = offerings;
         this.candles = candles;
         this.delay = delay;
     }
-    public SustainRitual(Map<Ingredient, Integer> offerings, Map<Integer, Range<Integer>> candles) {
+    public SustainRitual(Map<Ingredient, Integer> offerings, Map<Integer, InclusiveRange<Integer>> candles) {
         this(offerings,candles,1);
     }
 
@@ -35,7 +34,7 @@ public class SustainRitual extends Ritual {
     }
 
     @Override
-    public Map<Integer, Range<Integer>> candles() {
+    public Map<Integer, InclusiveRange<Integer>> candles() {
         return candles;
     }
 
@@ -44,12 +43,12 @@ public class SustainRitual extends Ritual {
         return true;
     }
 
-    protected void sustain(ServerWorld world, BlockPos pos, Set<UUID> bounded) {
+    protected void sustain(ServerLevel world, BlockPos pos, Set<UUID> bounded) {
 
     }
 
     @Override
-    public boolean tick(ServerWorld world, BlockPos pos, Set<UUID> bounded, int elapsed) {
+    public boolean tick(ServerLevel world, BlockPos pos, Set<UUID> bounded, int elapsed) {
         if (this.delay == 1 | elapsed % this.delay == 0)
             sustain(world, pos, bounded);
         return true;

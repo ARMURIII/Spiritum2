@@ -6,34 +6,34 @@ import com.llamalad7.mixinextras.sugar.Local;
 import net.dark.spiritum.block.entity.HexingTableBlockEntity;
 import net.dark.spiritum.network.SelectedHexingSlotPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.Mouse;
-import net.minecraft.client.input.Scroller;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.MouseHandler;
+import net.minecraft.client.ScrollWheelHandler;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.phys.BlockHitResult;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
-@Mixin(Mouse.class)
+@Mixin(MouseHandler.class)
 public class MouseMixin {
     @Shadow
     @Final
-    private MinecraftClient client;
+    private Minecraft minecraft;
 
-    @WrapOperation(method = "onMouseScroll",at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/player/PlayerInventory;setSelectedSlot(I)V"))
-    private void spiritum$onScroll(PlayerInventory instance, int slot, Operation<Void> original, @Local int i) {
-        var player = this.client.player;
-        var world = this.client.world;
-        if (player != null && world != null && player.isSneaking()) {
+    @WrapOperation(method = "onScroll",at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Inventory;setSelectedSlot(I)V"))
+    private void spiritum$onScroll(Inventory instance, int slot, Operation<Void> original, @Local int i) {
+        var player = this.minecraft.player;
+        var world = this.minecraft.level;
+        if (player != null && world != null && player.isShiftKeyDown()) {
             var pos = spiritum$raycast(player);
             if (pos != null && world.getBlockEntity(pos) instanceof HexingTableBlockEntity hexingTable)
                 if (ClientPlayNetworking.canSend(SelectedHexingSlotPayload.ID)) {
-                    ClientPlayNetworking.send(new SelectedHexingSlotPayload(pos, Scroller.scrollCycling(i, hexingTable.getSelectedSlot(), 4)));
+                    ClientPlayNetworking.send(new SelectedHexingSlotPayload(pos, ScrollWheelHandler.getNextScrollWheelSelection(i, hexingTable.getSelectedSlot(), 4)));
                     return;
                 }
         }
@@ -41,7 +41,7 @@ public class MouseMixin {
     }
 
     @Unique
-    private BlockPos spiritum$raycast(ClientPlayerEntity player) {
-        return player.raycast(player.getBlockInteractionRange(),0,false) instanceof BlockHitResult hit ? hit.getBlockPos() : null;
+    private BlockPos spiritum$raycast(LocalPlayer player) {
+        return player.pick(player.blockInteractionRange(),0,false) instanceof BlockHitResult hit ? hit.getBlockPos() : null;
     }
 }

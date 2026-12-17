@@ -6,9 +6,14 @@ import com.google.gson.JsonParser;
 import net.dark.spiritum.client.entity.SentinelRenderer;
 import net.dark.spiritum.entity.SentinelEntity;
 import net.minecraft.client.model.*;
-import net.minecraft.client.render.entity.model.EntityModel;
-import net.minecraft.util.math.MathHelper;
-
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.CubeDeformation;
+import net.minecraft.client.model.geom.builders.CubeListBuilder;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.geom.builders.MeshDefinition;
+import net.minecraft.client.model.geom.builders.PartDefinition;
+import net.minecraft.util.Mth;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -62,18 +67,18 @@ public final class SentinelModel extends EntityModel<SentinelRenderer.State> {
     }
 
     private static ModelPart createModel() {
-        ModelData model = new ModelData();
+        MeshDefinition model = new MeshDefinition();
         for (var bone : DATA.getAsJsonArray("bones"))
             addBone(model.getRoot(), bone.getAsJsonObject());
-        return TexturedModelData.of(
+        return LayerDefinition.create(
                         model, DATA.get("width").getAsInt(), DATA.get("height").getAsInt())
-                .createModel();
+                .bakeRoot();
     }
 
-    private static void addBone(ModelPartData parent, JsonObject bone) {
+    private static void addBone(PartDefinition parent, JsonObject bone) {
         var part =
-                parent.addChild(
-                        bone.get("name").getAsString(), ModelPartBuilder.create(), transform(bone));
+                parent.addOrReplaceChild(
+                        bone.get("name").getAsString(), CubeListBuilder.create(), transform(bone));
         int index = 0;
         for (var value : bone.getAsJsonArray("cubes")) {
             JsonObject cube = value.getAsJsonObject();
@@ -81,25 +86,25 @@ public final class SentinelModel extends EntityModel<SentinelRenderer.State> {
                     size = vector(cube, "size"),
                     uv = vector(cube, "uv");
             var builder =
-                    ModelPartBuilder.create()
-                            .uv((int) uv[0], (int) uv[1])
-                            .mirrored(cube.get("mirror").getAsBoolean())
-                            .cuboid(
+                    CubeListBuilder.create()
+                            .texOffs((int) uv[0], (int) uv[1])
+                            .mirror(cube.get("mirror").getAsBoolean())
+                            .addBox(
                                     from[0],
                                     from[1],
                                     from[2],
                                     size[0],
                                     size[1],
                                     size[2],
-                                    new Dilation(cube.get("inflate").getAsFloat()));
-            part.addChild("cube_" + index++, builder, transform(cube));
+                                    new CubeDeformation(cube.get("inflate").getAsFloat()));
+            part.addOrReplaceChild("cube_" + index++, builder, transform(cube));
         }
         for (var child : bone.getAsJsonArray("children")) addBone(part, child.getAsJsonObject());
     }
 
-    private static ModelTransform transform(JsonObject object) {
+    private static PartPose transform(JsonObject object) {
         float[] origin = vector(object, "origin"), rotation = vector(object, "rotation");
-        return ModelTransform.of(
+        return PartPose.offsetAndRotation(
                 origin[0],
                 origin[1],
                 origin[2],
@@ -120,8 +125,8 @@ public final class SentinelModel extends EntityModel<SentinelRenderer.State> {
     }
 
     @Override
-    public void setAngles(SentinelRenderer.State state) {
-        super.setAngles(state);
+    public void setupAnim(SentinelRenderer.State state) {
+        super.setupAnim(state);
         if (!state.awake) {
             play("guard_pose", 0, 1);
             return;
@@ -139,13 +144,13 @@ public final class SentinelModel extends EntityModel<SentinelRenderer.State> {
         } else {
             play(
                     "walk",
-                    ((state.limbSwingAnimationProgress / ((float) Math.PI * 2)) % 1)
+                    ((state.walkAnimationPos / ((float) Math.PI * 2)) % 1)
                             * clips.get("walk").length(),
-                    Math.min(1, state.limbSwingAmplitude));
+                    Math.min(1, state.walkAnimationSpeed));
         }
         ModelPart head = root.getChild("main").getChild("body").getChild("head");
-        head.pitch += radians(state.pitch);
-        head.yaw += radians(state.relativeHeadYaw);
+        head.xRot += radians(state.xRot);
+        head.yRot += radians(state.yRot);
     }
 
     private void play(String name, float time, float weight) {
@@ -153,16 +158,16 @@ public final class SentinelModel extends EntityModel<SentinelRenderer.State> {
             float[] value = track.sample(time);
             ModelPart part = track.part();
             if (track.rotation()) {
-                ModelTransform origin = part.getDefaultTransform();
-                part.pitch =
-                        MathHelper.lerp(weight, part.pitch, origin.pitch() + radians(value[0]));
-                part.yaw = MathHelper.lerp(weight, part.yaw, origin.yaw() + radians(value[1]));
-                part.roll = MathHelper.lerp(weight, part.roll, origin.roll() + radians(value[2]));
+                PartPose origin = part.getInitialPose();
+                part.xRot =
+                        Mth.lerp(weight, part.xRot, origin.xRot() + radians(value[0]));
+                part.yRot = Mth.lerp(weight, part.yRot, origin.yRot() + radians(value[1]));
+                part.zRot = Mth.lerp(weight, part.zRot, origin.zRot() + radians(value[2]));
             } else {
-                ModelTransform origin = part.getDefaultTransform();
-                part.originX = MathHelper.lerp(weight, part.originX, origin.x() + value[0]);
-                part.originY = MathHelper.lerp(weight, part.originY, origin.y() + value[1]);
-                part.originZ = MathHelper.lerp(weight, part.originZ, origin.z() + value[2]);
+                PartPose origin = part.getInitialPose();
+                part.x = Mth.lerp(weight, part.x, origin.x() + value[0]);
+                part.y = Mth.lerp(weight, part.y, origin.y() + value[1]);
+                part.z = Mth.lerp(weight, part.z, origin.z() + value[2]);
             }
         }
     }
@@ -191,7 +196,7 @@ public final class SentinelModel extends EntityModel<SentinelRenderer.State> {
                                             + (-a + c) * t
                                             + (2 * a - 5 * b + 4 * c - d) * t * t
                                             + (-a + 3 * b - 3 * c + d) * t * t * t);
-                } else value[axis] = MathHelper.lerp(t, first.value()[axis], second.value()[axis]);
+                } else value[axis] = Mth.lerp(t, first.value()[axis], second.value()[axis]);
             }
             return value;
         }

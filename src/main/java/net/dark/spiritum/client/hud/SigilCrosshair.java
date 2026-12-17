@@ -4,21 +4,21 @@ import net.dark.spiritum.Spiritum;
 import net.dark.spiritum.registry.SpiritumContent;
 import net.dark.spiritum.registry.SpiritumParticles;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.RenderTickCounter;
-import net.minecraft.util.Hand;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.world.InteractionHand;
 
 public class SigilCrosshair {
 
     public static HudElement get(HudElement original) {
-        if (MinecraftClient.getInstance().player == null)
+        if (Minecraft.getInstance().player == null)
             return original;
-        var player = MinecraftClient.getInstance().player;
+        var player = Minecraft.getInstance().player;
         if (!player.isHolding(SpiritumContent.RITUAL_SCROLL))
             return original;
-        var rite = (player.getStackInHand(Hand.MAIN_HAND).isEmpty() ? player.getStackInHand(Hand.OFF_HAND) : player.getStackInHand(Hand.MAIN_HAND))
+        var rite = (player.getItemInHand(InteractionHand.MAIN_HAND).isEmpty() ? player.getItemInHand(InteractionHand.OFF_HAND) : player.getItemInHand(InteractionHand.MAIN_HAND))
             .get(SpiritumContent.STORED_RITUAL);
         if (rite == null)
             return original;
@@ -26,49 +26,49 @@ public class SigilCrosshair {
     }
 
 
-    public static void render(DrawContext context, RenderTickCounter tickCounter) {
-        if (MinecraftClient.getInstance().player == null)
+    public static void render(GuiGraphicsExtractor context) {
+        if (Minecraft.getInstance().player == null)
             return;
 
-        var player = MinecraftClient.getInstance().player;
+        var player = Minecraft.getInstance().player;
         if (!player.isHolding(SpiritumContent.RITUAL_SCROLL))
             return;
-        var rite = (player.getStackInHand(Hand.MAIN_HAND).isEmpty() ? player.getStackInHand(Hand.OFF_HAND) : player.getStackInHand(Hand.MAIN_HAND)).get(SpiritumContent.STORED_RITUAL);
+        var rite = (player.getItemInHand(InteractionHand.MAIN_HAND).isEmpty() ? player.getItemInHand(InteractionHand.OFF_HAND) : player.getItemInHand(InteractionHand.MAIN_HAND)).get(SpiritumContent.STORED_RITUAL);
 
         if (rite == null)
             return;
 
-        context.getMatrices().rotateAbout(MinecraftClient.getInstance().inGameHud.getTicks()/40f,
-            context.getScaledWindowWidth()/2,
-            context.getScaledWindowHeight()/2);
+        context.pose().rotateAbout(Minecraft.getInstance().gui.hud.getGuiTicks()/40f,
+            context.guiWidth()/2,
+            context.guiHeight()/2);
 
-        context.drawGuiTexture(
-            RenderPipelines.GUI_TEXTURED,//SpiritParticleShaders.type(rite.getPath()+"_rite", true).pipeline(),
+        context.blitSprite(
+            GuiPipeline.TEXTURED,//SpiritParticleShaders.type(rite.getPath()+"_rite", true).pipeline(),
             Spiritum.id("sigil/"+SpiritumParticles.family(rite.getPath())+"_rite"),
             16,
             16,
             0,
             0,
-            context.getScaledWindowWidth()/2-8,
-            context.getScaledWindowHeight()/2-8,
+            context.guiWidth()/2-8,
+            context.guiHeight()/2-8,
             16,
             16,
             0xFFFFFFFF
         );
-        context.getMatrices().clear();
+        context.pose().clear();
 
-        float value = player.getItemUseTime()/((float)player.getActiveItem().getMaxUseTime(player));
+        float value = player.getTicksUsingItem()/((float)player.getUseItem().getUseDuration(player));
 
         if (Math.round(8*value) != 0)
-            context.drawGuiTexture(
-                RenderPipelines.GUI_TEXTURED,//SpiritParticleShaders.type(rite.getPath()+"_rite", true).pipeline(),
+            context.blitSprite(
+                GuiPipeline.TEXTURED,//SpiritParticleShaders.type(rite.getPath()+"_rite", true).pipeline(),
                 Spiritum.id("bar/rite_full"),
                 16,
                 3,
                 -Math.round(8*value)+8,
                 0,
-                context.getScaledWindowWidth()/2-Math.round(8*value),
-                context.getScaledWindowHeight()/2+9,
+                context.guiWidth()/2-Math.round(8*value),
+                context.guiHeight()/2+9,
                 Math.round(8*value)*2,
                 3,
                 0xFFFFFFFF

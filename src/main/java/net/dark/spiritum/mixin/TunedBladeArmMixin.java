@@ -1,12 +1,11 @@
 package net.dark.spiritum.mixin;
 
 import net.dark.spiritum.item.TunedBladeItem;
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.render.entity.model.BipedEntityModel;
-import net.minecraft.client.render.entity.state.BipedEntityRenderState;
-import net.minecraft.util.Arm;
-import net.minecraft.util.Hand;
-
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -14,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(BipedEntityModel.class)
+@Mixin(HumanoidModel.class)
 public abstract class TunedBladeArmMixin {
     @Final @Shadow public ModelPart head;
     @Final @Shadow public ModelPart rightArm;
@@ -22,21 +21,21 @@ public abstract class TunedBladeArmMixin {
 
     @Inject(
             method =
-                    "setAngles(Lnet/minecraft/client/render/entity/state/BipedEntityRenderState;)V",
+                    "setupAnim(Lnet/minecraft/client/renderer/entity/state/HumanoidRenderState;)V",
             at = @At("TAIL"))
-    private void spiritum$pointBlade(BipedEntityRenderState state, CallbackInfo ci) {
+    private void spiritum$pointBlade(HumanoidRenderState state, CallbackInfo ci) {
         if (!state.isUsingItem) return;
-        Arm arm = state.activeHand == Hand.MAIN_HAND ? state.mainArm : state.mainArm.getOpposite();
-        if (!(state.getItemStackForArm(arm).getItem()
+        HumanoidArm arm = state.useItemHand == InteractionHand.MAIN_HAND ? state.mainArm : state.mainArm.getOpposite();
+        if (!(state.getUseItemStackForArm(arm).getItem()
                 instanceof TunedBladeItem)) return;
-        ModelPart heldArm = arm == Arm.RIGHT ? rightArm : leftArm;
-        ModelPart supportingArm = arm == Arm.RIGHT ? leftArm : rightArm;
-        float side = arm == Arm.RIGHT ? 1 : -1;
-        heldArm.pitch = -(float) Math.PI / 2 + head.pitch;
-        heldArm.yaw = head.yaw - .3f * side;
-        heldArm.roll = 0;
-        supportingArm.pitch = heldArm.pitch;
-        supportingArm.yaw = head.yaw + .6f * side;
-        supportingArm.roll = 0;
+        ModelPart heldArm = arm == HumanoidArm.RIGHT ? rightArm : leftArm;
+        ModelPart supportingArm = arm == HumanoidArm.RIGHT ? leftArm : rightArm;
+        float side = arm == HumanoidArm.RIGHT ? 1 : -1;
+        heldArm.xRot = -(float) Math.PI / 2 + head.xRot;
+        heldArm.yRot = head.yRot - .3f * side;
+        heldArm.zRot = 0;
+        supportingArm.xRot = heldArm.xRot;
+        supportingArm.yRot = head.yRot + .6f * side;
+        supportingArm.zRot = 0;
     }
 }

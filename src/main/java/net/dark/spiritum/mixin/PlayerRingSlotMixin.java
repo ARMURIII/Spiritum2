@@ -2,59 +2,59 @@ package net.dark.spiritum.mixin;
 
 import net.dark.spiritum.magic.ring.RingInventory;
 import net.dark.spiritum.magic.ring.RingMagic;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.PlayerScreenHandler;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.Slot;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(PlayerScreenHandler.class)
-public abstract class PlayerRingSlotMixin extends ScreenHandler {
+@Mixin(InventoryMenu.class)
+public abstract class PlayerRingSlotMixin extends AbstractContainerMenu {
     protected PlayerRingSlotMixin() {
         super(null, 0);
     }
 
     @Inject(method = "<init>", at = @At("TAIL"))
     private void spiritum$slot(
-            PlayerInventory inventory, boolean onServer, PlayerEntity owner, CallbackInfo ci) {
+            Inventory inventory, boolean onServer, Player owner, CallbackInfo ci) {
         addSlot(
-                new Slot(new RingInventory(owner), 0, 77, 44) {
+                new Slot(new RingInventory(owner), 0, 77, 44, Slot.Section.CONTAINER) {
                     @Override
-                    public boolean canInsert(ItemStack stack) {
+                    public boolean mayPlace(ItemStack stack) {
                         return RingMagic.isRing(stack);
                     }
 
                     @Override
-                    public int getMaxItemCount() {
+                    public int getMaxStackSize() {
                         return 1;
                     }
                 });
     }
 
-    @Inject(method = "quickMove", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "quickMoveStack", at = @At("HEAD"), cancellable = true)
     private void spiritum$shift(
-            PlayerEntity player, int index, CallbackInfoReturnable<ItemStack> cir) {
+            Player player, int index, CallbackInfoReturnable<ItemStack> cir) {
         Slot source = slots.get(index);
-        if (!source.hasStack()) return;
-        ItemStack stack = source.getStack();
+        if (!source.hasItem()) return;
+        ItemStack stack = source.getItem();
         boolean remove = index == 46;
         boolean equip =
-                index >= 9 && index <= 45 && RingMagic.isRing(stack) && !slots.get(46).hasStack();
+                index >= 9 && index <= 45 && RingMagic.isRing(stack) && !slots.get(46).hasItem();
         if (!remove && !equip) return;
         ItemStack original = stack.copy();
-        if (!insertItem(stack, remove ? 9 : 46, remove ? 45 : 47, remove)) {
+        if (!moveItemStackTo(stack, remove ? 9 : 46, remove ? 45 : 47, remove)) {
             cir.setReturnValue(ItemStack.EMPTY);
             return;
         }
-        if (stack.isEmpty()) source.setStack(ItemStack.EMPTY);
-        else source.markDirty();
-        source.onTakeItem(player, stack);
+        if (stack.isEmpty()) source.setByPlayer(ItemStack.EMPTY);
+        else source.setChanged();
+        source.onTake(player, stack);
         cir.setReturnValue(original);
     }
 }

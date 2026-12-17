@@ -1,0 +1,3 @@
+accessWidener v1 official
+accessible field net/minecraft/client/renderer/block/FluidStateModelSet WATER_MODEL Lnet/minecraft/client/renderer/block/FluidModel$Unbaked;
+accessible field net/minecraft/world/entity/Entity invulnerableTime I

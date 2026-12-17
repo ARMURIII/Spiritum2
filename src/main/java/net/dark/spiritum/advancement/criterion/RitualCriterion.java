@@ -5,42 +5,41 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.dark.spiritum.advancement.SpiritumCriteria;
 import net.dark.spiritum.magic.ritual.rites.Ritual;
 import net.dark.spiritum.registry.SpiritumRegistries;
-import net.minecraft.advancement.AdvancementCriterion;
-import net.minecraft.advancement.criterion.AbstractCriterion;
-import net.minecraft.predicate.entity.EntityPredicate;
-import net.minecraft.predicate.entity.LootContextPredicate;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.util.Identifier;
+import net.minecraft.advancements.triggers.Criterion;
+import net.minecraft.advancements.triggers.SimpleCriterionTrigger;
+import net.minecraft.core.Holder;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 
 import java.util.Optional;
 
-public class RitualCriterion extends AbstractCriterion<RitualCriterion.Conditions> {
+public class RitualCriterion extends SimpleCriterionTrigger<RitualCriterion.Conditions> {
 
     @Override
-    public Codec<Conditions> getConditionsCodec() {
+    public Codec<Conditions> codec() {
         return Conditions.CODEC;
     }
 
-    public void trigger(ServerPlayerEntity player, Ritual rite) {
+    public void trigger(ServerPlayer player, Ritual rite) {
         this.trigger(player, conditions -> conditions.matches(rite.id()));
     }
-    public void trigger(ServerPlayerEntity player, Ritual rite, boolean scroll) {
+    public void trigger(ServerPlayer player, Ritual rite, boolean scroll) {
         this.trigger(player, conditions -> conditions.matches(rite.id(),scroll));
     }
 
-    public record Conditions(Optional<LootContextPredicate> player, Optional<RegistryEntry<Ritual>> rite, Optional<Boolean> scroll) implements AbstractCriterion.Conditions {
+    public record Conditions(Optional<Holder<LootItemCondition>> player, Optional<Holder<Ritual>> rite, Optional<Boolean> scroll) implements SimpleCriterionTrigger.SimpleInstance {
         public static final Codec<Conditions> CODEC = RecordCodecBuilder.create(
             instance -> instance.group(
-                    EntityPredicate.LOOT_CONTEXT_PREDICATE_CODEC.optionalFieldOf("player").forGetter(Conditions::player),
-                    SpiritumRegistries.RITUAL.getEntryCodec().optionalFieldOf("rite").forGetter(Conditions::rite),
+                    LootItemCondition.CODEC.optionalFieldOf("player").forGetter(Conditions::player),
+                    SpiritumRegistries.RITUAL.holderByNameCodec().optionalFieldOf("rite").forGetter(Conditions::rite),
                     Codec.BOOL.optionalFieldOf("scroll").forGetter(Conditions::scroll)
                 )
                 .apply(instance, Conditions::new)
         );
 
-        public static AdvancementCriterion<Conditions> create(RegistryEntry<Ritual> rite) {
-            return SpiritumCriteria.RITUAL.create(new Conditions(Optional.empty(), Optional.of(rite),Optional.empty()));
+        public static Criterion<Conditions> create(Holder<Ritual> rite) {
+            return SpiritumCriteria.RITUAL.createCriterion(new Conditions(Optional.empty(), Optional.of(rite),Optional.empty()));
         }
 
         public boolean matches(Identifier rite) {

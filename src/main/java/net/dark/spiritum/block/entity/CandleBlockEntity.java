@@ -6,31 +6,31 @@ import net.dark.spiritum.magic.visual.InteractionEffects;
 import net.dark.spiritum.magic.visual.RitualEffects;
 import net.dark.spiritum.registry.SpiritumContent;
 import net.dark.spiritum.registry.SpiritumParticles;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
-import net.minecraft.particle.ParticleTypes;
-import net.minecraft.registry.RegistryWrapper;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.storage.ReadView;
-import net.minecraft.storage.WriteView;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Uuids;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderGetter;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import java.util.UUID;
 
 public class CandleBlockEntity extends BlockEntity {
@@ -39,14 +39,14 @@ public class CandleBlockEntity extends BlockEntity {
     private ItemStack fuelGem = ItemStack.EMPTY;
 
     public ItemStack getFuelGem() { return fuelGem.copy(); }
-    public void setFuelGem(ItemStack gem) { fuelGem = gem.copyWithCount(1); markDirty(); }
+    public void setFuelGem(ItemStack gem) { fuelGem = gem.copyWithCount(1); setChanged(); }
 
     public CandleBlockEntity(BlockPos pos, BlockState state) {
         super(SpiritumContent.CANDLE_ENTITY, pos, state);
     }
 
     public int flame() {
-        return getCachedState().get(HexedCandleBlock.FLAME);
+        return getBlockState().getValue(HexedCandleBlock.FLAME);
     }
 
     public UUID getBoundPlayer() {
@@ -59,31 +59,31 @@ public class CandleBlockEntity extends BlockEntity {
     }
 
     public void changed() {
-        markDirty();
-        if (world != null)
-            world.updateListeners(pos, getCachedState(), getCachedState(), Block.NOTIFY_LISTENERS);
+        setChanged();
+        if (level != null)
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
     }
 
     @Override
-    public BlockEntityUpdateS2CPacket toUpdatePacket() {
-        return BlockEntityUpdateS2CPacket.create(this);
+    public ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
     }
 
     @Override
-    public NbtCompound toInitialChunkDataNbt(RegistryWrapper.WrapperLookup lookup) {
-        return createNbt(lookup);
+    public CompoundTag getUpdateTag(HolderGetter.Provider lookup) {
+        return saveWithoutMetadata(lookup);
     }
 
     public static int getFlameIndex(ItemStack stack) {
-        if (stack.isOf(Items.BLAZE_POWDER))
+        if (stack.is(Items.BLAZE_POWDER))
             return 1;
-        if (stack.isOf(Items.SOUL_SOIL))
+        if (stack.is(Items.SOUL_SOIL))
             return 2;
-        if (stack.isOf(Items.FLINT_AND_STEEL))
+        if (stack.is(Items.FLINT_AND_STEEL))
             return 3;
-        if (stack.isOf(SpiritumContent.SPIRIT_FRAGMENT))
+        if (stack.is(SpiritumContent.SPIRIT_FRAGMENT))
             return 4;
-        if (stack.isOf(SpiritumContent.SPIRIT_GEM))
+        if (stack.is(SpiritumContent.SPIRIT_GEM))
             return 5;
         return 0;
     }
@@ -103,37 +103,37 @@ public class CandleBlockEntity extends BlockEntity {
     }
 
     public void light(int flame) {
-        if (world == null) return;
+        if (level == null) return;
         ritualOwner = null;
         boundPlayer = null;
         fuelGem = ItemStack.EMPTY;
-        world.setBlockState(
-                pos, getCachedState().with(HexedCandleBlock.FLAME, flame), Block.NOTIFY_ALL);
+        level.setBlock(
+                worldPosition, getBlockState().setValue(HexedCandleBlock.FLAME, flame), Block.UPDATE_ALL);
         changed();
-        InteractionEffects.magic(world, Vec3d.ofCenter(pos).add(0, .55, 0), flame == 5);
+        InteractionEffects.magic(level, Vec3.atCenterOf(worldPosition).add(0, .55, 0), flame == 5);
     }
 
-    public ActionResult light(ItemStack stack) {
+    public InteractionResult light(ItemStack stack) {
         var flame = getFlameIndex(stack);
-        if (flame == 0) return ActionResult.PASS;
+        if (flame == 0) return InteractionResult.PASS;
         light(flame);
         if (flame == 5) {
             bind(SpiritBinding.player(stack).orElse(null));
             setFuelGem(stack);
         }
         if (flame == 3) {
-            if (world instanceof ServerWorld serverWorld)
-                stack.damage(1, serverWorld, null, ignored -> {});
-        } else stack.decrement(1);
+            if (level instanceof ServerLevel serverWorld)
+                stack.hurtAndBreak(1, serverWorld, null, ignored -> {});
+        } else stack.shrink(1);
 
-        world.playSound(null, pos, SoundEvents.ITEM_FLINTANDSTEEL_USE, SoundCategory.BLOCKS, 1, 1);
+        level.playSound(null, worldPosition, SoundEvents.FLINTANDSTEEL_USE, SoundSource.BLOCKS, 1, 1);
         changed();
-        return ActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 
     public boolean claim(BlockPos owner) {
         if (flame() < 4 || ritualOwner != null && !ritualOwner.equals(owner)) return false;
-        ritualOwner = owner.toImmutable();
+        ritualOwner = owner.immutable();
         changed();
         return true;
     }
@@ -150,30 +150,30 @@ public class CandleBlockEntity extends BlockEntity {
     }
 
     public void snuff() {
-        if (world == null) return;
-        InteractionEffects.snuff(world, pos);
+        if (level == null) return;
+        InteractionEffects.snuff(level, worldPosition);
         ritualOwner = null;
         boundPlayer = null;
         fuelGem = ItemStack.EMPTY;
-        world.playSound(null, pos, SoundEvents.BLOCK_CANDLE_EXTINGUISH, SoundCategory.BLOCKS, 1, 1);
-        world.setBlockState(
-            pos, getCachedState().with(HexedCandleBlock.FLAME, 0), Block.NOTIFY_ALL);
+        level.playSound(null, worldPosition, SoundEvents.CANDLE_EXTINGUISH, SoundSource.BLOCKS, 1, 1);
+        level.setBlock(
+            worldPosition, getBlockState().setValue(HexedCandleBlock.FLAME, 0), Block.UPDATE_ALL);
         changed();
     }
 
     @SuppressWarnings("unused")
-    public static void tickClient(World world, BlockPos pos, BlockState state, CandleBlockEntity candle) {
+    public static void tickClient(Level world, BlockPos pos, BlockState state, CandleBlockEntity candle) {
     }
-    public static void tickServer(World world, BlockPos pos, @SuppressWarnings("unused") BlockState state, CandleBlockEntity candle) {
+    public static void tickServer(Level world, BlockPos pos, @SuppressWarnings("unused") BlockState state, CandleBlockEntity candle) {
         int flame = candle.flame();
         if (flame == 0) return;
-        if (flame == 3 && world.getTime() % 20 == 0) candle.markDirty();
+        if (flame == 3 && world.getGameTime() % 20 == 0) candle.setChanged();
         boolean highRitual = candle.ritualOwner != null
                 && world.getBlockEntity(candle.ritualOwner) instanceof PedestalBlockEntity pedestal
                 && RitualEffects.isHighRitual(pedestal.getActiveRitual());
 
-        if (world.getTime() % 5 == 0 && world instanceof ServerWorld server)
-            server.spawnParticles(
+        if (world.getGameTime() % 5 == 0 && world instanceof ServerLevel server)
+            server.sendParticles(
                     flame == 5 || highRitual
                             ? SpiritumParticles.BIG_HEXFLAME
                             : flame == 2 ? ParticleTypes.SOUL_FIRE_FLAME : flame >= 4
@@ -187,22 +187,22 @@ public class CandleBlockEntity extends BlockEntity {
                     .03,
                     .025,
                     0);
-        if (world.getTime() % 40 == 0 && (flame == 1 || flame == 2)) {
-            Vec3d center = Vec3d.ofCenter(pos);
+        if (world.getGameTime() % 40 == 0 && (flame == 1 || flame == 2)) {
+            Vec3 center = Vec3.atCenterOf(pos);
             for (LivingEntity entity :
-                    world.getEntitiesByClass(
+                    world.getEntitiesOfClass(
                             LivingEntity.class,
-                            new Box(pos).expand(3),
-                            e -> e.isAlive() && e.squaredDistanceTo(center) <= 9 && !e.isSpectator())) {
+                            new AABB(pos).inflate(3),
+                            e -> e.isAlive() && e.distanceToSqr(center) <= 9 && !e.isSpectator())) {
                 if (flame == 1)
-                    entity.setOnFireFor(3);
+                    entity.igniteForSeconds(3);
                 else
-                    entity.addStatusEffect(new StatusEffectInstance(StatusEffects.WEAKNESS, 80, 0,true,true));
+                    entity.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 80, 0,true,true));
             }
         }
         if (candle.ritualOwner != null
-                && world.getTime() % 40 == 0
-                && world.isChunkLoaded(candle.ritualOwner)
+                && world.getGameTime() % 40 == 0
+                && world.hasChunkAt(candle.ritualOwner)
                 && !(world.getBlockEntity(candle.ritualOwner) instanceof PedestalBlockEntity)) {
             candle.ritualOwner = null;
             candle.changed();
@@ -210,18 +210,18 @@ public class CandleBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void readData(ReadView view) {
-        super.readData(view);
+    protected void loadAdditional(ValueInput view) {
+        super.loadAdditional(view);
         ritualOwner = view.read("RitualOwner", BlockPos.CODEC).orElse(null);
-        boundPlayer = view.read("BoundPlayer", Uuids.CODEC).orElse(null);
+        boundPlayer = view.read("BoundPlayer", UUIDUtil.AUTHLIB_CODEC).orElse(null);
         fuelGem = view.read("FuelGem", ItemStack.CODEC).orElse(ItemStack.EMPTY);
     }
 
     @Override
-    protected void writeData(WriteView view) {
-        super.writeData(view);
-        view.putNullable("RitualOwner", BlockPos.CODEC, ritualOwner);
-        view.putNullable("BoundPlayer", Uuids.CODEC, boundPlayer);
-        if (!fuelGem.isEmpty()) view.put("FuelGem", ItemStack.CODEC, fuelGem);
+    protected void saveAdditional(ValueOutput view) {
+        super.saveAdditional(view);
+        view.storeNullable("RitualOwner", BlockPos.CODEC, ritualOwner);
+        view.storeNullable("BoundPlayer", UUIDUtil.AUTHLIB_CODEC, boundPlayer);
+        if (!fuelGem.isEmpty()) view.store("FuelGem", ItemStack.CODEC, fuelGem);
     }
 }
